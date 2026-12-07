@@ -1,0 +1,38 @@
+[theme]
+base = "light"
+primaryColor = "#b84a24"
+backgroundColor = "#fbf9f5"
+secondaryBackgroundColor = "#f4f1ea"
+textColor = "#1a1a1a"
+borderColor = "#e5e3dc"
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+headingFont = "Newsreader:https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..600&display=swap"
+linkColor = "#b84a24"
+redColor = "#9b3c1b"
+orangeColor = "#b84a24"
+yellowColor = "#a9865b"
+greenColor = "#4f6f52"
+blueColor = "#334155"
+violetColor = "#6e5f78"
+grayColor = "#64748b"
+chartCategoricalColors = ["#b84a24", "#334155", "#4f6f52", "#a9865b", "#64748b", "#9b3c1b"]
+dataframeHeaderBackgroundColor = "#f4f1ea"
+dataframeHeaderTextColor = "#334155"
+dataframeBorderColor = "#e5e3dc"
+baseRadius = "0.75rem"
+buttonRadius = "0.625rem"
+showWidgetBorder = true
+paddingTop = "1rem"
+paddingBottom = "2rem"
+
+[server]
+maxUploadSize = 102400
+enableXsrfProtection = true
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = false
