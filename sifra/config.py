@@ -11,7 +11,7 @@ try:  # optional: load .env if python-dotenv is installed
 except Exception:  # pragma: no cover
     pass
 
-TABS = ("transcript", "summary", "notes", "revise")
+TABS = ("notes", "summary", "flashcards", "quizzes")
 
 AUDIO_EXTENSIONS = (".mp3", ".wav", ".m4a", ".aac")
 MIME_BY_EXTENSION = {
@@ -33,34 +33,40 @@ class TabMeta:
 
 
 TAB_META: dict[str, TabMeta] = {
-    "transcript": TabMeta(
-        "Transcripts", "Transcript", "The lecture, captured in full", "📄",
-        "Transcripts", "The lecture in full",
+    "notes": TabMeta(
+        "Notes", "Notes", "Organised for study and revision", "🗂️",
+        "Structured Lecture Notes", "Organised for study",
     ),
     "summary": TabMeta(
         "Summary", "Summary", "The central ideas at a glance", "📝",
         "Lecture Summary", "The central ideas",
     ),
-    "notes": TabMeta(
-        "Structured Notes", "Notes", "Organised for study and revision", "🗂️",
-        "Structured Lecture Notes", "Organised for study",
+    "flashcards": TabMeta(
+        "Flashcards", "Flashcards", "Key concepts for active recall", "💳",
+        "Lecture Flashcards", "Key concepts for recall",
     ),
-    "revise": TabMeta(
-        "Quick Revise", "Revise", "Five questions for classroom review", "💬",
-        "Quick Revise", "Five questions for review",
+    "quizzes": TabMeta(
+        "Quizzes", "Quizzes", "Questions for classroom review", "💬",
+        "Lecture Quizzes", "Questions for review",
     ),
 }
 
 GENERIC_HEADINGS = {
     "lecture summary", "structured lecture notes", "lecture notes",
-    "summary", "quick revise", "revision questions",
+    "summary", "lecture flashcards", "lecture quiz", "revision questions",
 }
 
 # Same default model chain as the original app; override with GEMINI_MODELS.
 DEFAULT_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash")
 
 # Token budgets per generated section (mirrors the original service).
-MAX_TOKENS = {"transcript": 32_768, "notes": 8_192, "summary": 4_096, "revise": 4_096}
+MAX_TOKENS = {
+    "transcript": 32_768,
+    "notes": 8_192,
+    "summary": 4_096,
+    "flashcards": 4_096,
+    "quizzes": 4_096,
+}
 
 
 def _secret(name: str) -> str:

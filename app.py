@@ -40,7 +40,10 @@ AUDIO_DIR = os.path.join(tempfile.gettempdir(), "sifra_audio")
 GEMINI_FILE_LIMIT = int(1.9 * 1024 ** 3)  # Files API hard limit is 2 GB (ffmpeg compression avoids it)
 
 # Dependency graph: editing a view makes the views derived from it out of date.
-DOWNSTREAM = {"transcript": ("notes", "summary", "revise"), "notes": ("summary", "revise")}
+DOWNSTREAM = {
+    "transcript": ("notes", "summary", "flashcards", "quizzes"),
+    "notes": ("summary", "flashcards", "quizzes"),
+}
 
 
 # ============================================================== state helpers
@@ -50,12 +53,12 @@ def init_state() -> None:
     ss.pop("ins_scope", None)
     defaults = dict(
         file_name="", file_path="", file_size=0, file_hash="", file_ext="", mime="", audio_info=None,
-        preview_path="", stage="empty", docs={t: "" for t in TABS}, originals={}, saved={},
+        preview_path="", stage="empty", docs={"transcript": "", **{t: "" for t in TABS}}, originals={}, saved={},
         history={t: [] for t in TABS}, nonce={t: 0 for t in TABS}, touched=set(), stale=set(),
-        topic="", active_tab="transcript", approved=False, approved_at=None, saved_at=None,
+        topic="", active_tab="notes", approved=False, approved_at=None, saved_at=None,
         error=None, inline_error=None, failed_phase=None, rejected_hash="", toasts=[],
         from_cache=False, use_cache=cache_enabled(), auto_sync=True, uploader_nonce=0, seek=0,
-        tab_sel="transcript", mode="Split", progress={},
+        tab_sel="notes", mode="Split", progress={},
     )
     for k, v in defaults.items():
         ss.setdefault(k, v)
@@ -82,10 +85,11 @@ def flush_toasts() -> None:
 
 def reset_workspace(keep_file: bool = False) -> None:
     ss = st.session_state
-    ss.update(stage="selected" if keep_file else "empty", docs={t: "" for t in TABS}, originals={}, saved={},
+    ss.update(stage="selected" if keep_file else "empty",
+              docs={"transcript": "", **{t: "" for t in TABS}}, originals={}, saved={},
               history={t: [] for t in TABS}, nonce={t: 0 for t in TABS}, touched=set(), stale=set(),
               approved=False, approved_at=None, saved_at=None, error=None, inline_error=None, failed_phase=None,
-              from_cache=False, active_tab="transcript", tab_sel="transcript", mode="Split", seek=0, progress={})
+              from_cache=False, active_tab="notes", tab_sel="notes", mode="Split", seek=0, progress={})
     if not keep_file:
         ss.update(file_name="", file_path="", file_size=0, file_hash="", file_ext="", mime="", audio_info=None,
                   preview_path="", topic="", uploader_nonce=ss.uploader_nonce + 1)
@@ -113,7 +117,7 @@ def sync_editors() -> None:
         ss.approved, ss.approved_at = False, None
         toast("Approval cleared — save your edits and approve again before export.", "✏️")
     if ss.get("tab_sel") not in TABS:
-        ss.tab_sel = "transcript"
+        ss.tab_sel = "notes"
     if ss.get("mode") is None:
         ss.mode = "Split"
     ss.active_tab = ss.tab_sel
@@ -208,17 +212,18 @@ def apply_materials(transcript: str, materials: dict[str, str], from_cache: bool
         "transcript": clean_transcript(transcript),
         "notes": clean_markdown(materials["notes"]),
         "summary": clean_markdown(materials["summary"]),
-        "revise": clean_markdown(materials["revise"]),
+        "flashcards": clean_markdown(materials.get("flashcards", materials.get("revise", ""))),
+        "quizzes": clean_markdown(materials.get("quizzes", materials.get("revise", ""))),
     }
-    docs = {t: (saved or {}).get(t, ai_docs[t]) for t in TABS}
+    docs = {"transcript": ai_docs["transcript"], **{t: (saved or {}).get(t, ai_docs[t]) for t in TABS}}
     ss.docs, ss.originals, ss.saved = docs, copy.deepcopy(ai_docs), copy.deepcopy(docs)
     ss.history = {t: [] for t in TABS}
     ss.nonce = {t: ss.nonce[t] + 1 for t in TABS}
     ss.touched, ss.stale = (set(t for t in TABS if docs[t] != ai_docs[t]), set())
     ss.topic = extract_topic(docs["notes"], docs["summary"], title_from_filename(ss.file_name))
-    ss.update(active_tab="transcript", approved=False, approved_at=None, stage="ready", from_cache=from_cache,
+    ss.update(active_tab="notes", approved=False, approved_at=None, stage="ready", from_cache=from_cache,
               saved_at=datetime.now().strftime("%H:%M") if saved else None,
-              pending={"tab_sel": "transcript", "mode": "Split", "seek": ss.seek})
+              pending={"tab_sel": "notes", "mode": "Split", "seek": ss.seek})
 
 
 def run_pipeline(engine: SifraEngine, pl_slot, ws_slot, hdr_slot, date_label: str) -> None:
@@ -246,7 +251,7 @@ def run_pipeline(engine: SifraEngine, pl_slot, ws_slot, hdr_slot, date_label: st
                                                "secrets or environment, then try again.")
         time.sleep(0.35)
         cached = cache.load(ss.file_hash) if ss.use_cache else None
-        if cached and all(k in cached for k in ("transcript", "notes", "summary", "revise")):
+        if cached and all(k in cached for k in ("transcript", "notes", "summary")):
             phase = "compose"
             paint("composing")
             time.sleep(0.5)
@@ -315,7 +320,7 @@ def regenerate(engine: SifraEngine, tab: str) -> None:
                 source = ss.docs["transcript"]
                 if len(source.strip()) < 20:
                     raise SifraError("EMPTY_RESPONSE", "Add a little more transcript text before refreshing this section.")
-                notes = ss.docs["notes"] if tab in ("summary", "revise") and "notes" in ss.touched else None
+                notes = ss.docs["notes"] if tab in ("summary", "flashcards", "quizzes") and "notes" in ss.touched else None
                 text = clean_markdown(engine.generate_section(tab, source, notes))
     except Exception as exc:  # noqa: BLE001
         toast(friendly_error(exc), "⚠️")

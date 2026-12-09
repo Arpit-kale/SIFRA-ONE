@@ -24,8 +24,13 @@ NOTES_PROMPT = (
     "ambiguous terms or unclear statements for teacher review."
 )
 REVISION_PROMPT = (
-    "Generate five revision questions based on the key concepts presented in this lecture "
+    "Generate a quiz based on the key concepts presented in this lecture "
     "to help students review the material."
+)
+
+FLASHCARDS_PROMPT = (
+    "Generate concise flashcards based on the key concepts presented in this lecture. "
+    "Use question-and-answer pairs that encourage active recall."
 )
 
 TRANSCRIPT_FORMAT = (
@@ -45,11 +50,16 @@ NOTES_FORMAT = (
 )
 REVISION_FORMAT = (
     'Return polished Markdown only, without code fences. Begin with a level-two heading, '
-    '"Quick Revise". Provide exactly five numbered questions. Do not include answers.'
+    '"Lecture Quiz". Provide numbered questions and include a short answer key at the end.'
+)
+FLASHCARDS_FORMAT = (
+    'Return polished Markdown only, without code fences. Begin with a level-two heading, '
+    '"Lecture Flashcards". Provide a clear set of question-and-answer pairs.'
 )
 
 SECTION_PROMPTS = {
     "summary": (SUMMARY_PROMPT, SUMMARY_FORMAT),
     "notes": (NOTES_PROMPT, NOTES_FORMAT),
-    "revise": (REVISION_PROMPT, REVISION_FORMAT),
+    "flashcards": (FLASHCARDS_PROMPT, FLASHCARDS_FORMAT),
+    "quizzes": (REVISION_PROMPT, REVISION_FORMAT),
 }

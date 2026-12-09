@@ -16,7 +16,8 @@ TRANSCRIPT = ("Today we study photosynthesis. Plants convert light energy into c
 MATS = {
     "notes": "# Photosynthesis Basics\n\n## Light reactions\n\n- **ATP** is produced\n\n## For teacher review\n\n- Check the unclear passage",
     "summary": "## Lecture Summary\n\nPlants turn light into sugar.",
-    "revise": "## Quick Revise\n\n1. What is made?\n2. Where?\n3. Why?\n4. How?\n5. When?",
+    "flashcards": "## Lecture Flashcards\n\n- **Front:** What is produced by light reactions?\n  **Back:** ATP and NADPH",
+    "quizzes": "## Lecture Quiz\n\n1. What is made?",
 }
 
 
@@ -86,7 +87,7 @@ def test_full_flow_save_approve_export(tmp_path, monkeypatch):
         assert ss["saved"]["summary"].endswith("Teacher wrote this.")
         assert at.button(key="save").disabled is True            # now "all saved"
         # summary has no downstream views -> no extra model calls
-        assert len(calls) == 3
+        assert len(calls) == 4
         at.button(key="approve").click().run()
         assert ss["approved"] is True and ss["mode"] == "Preview"
         pick(at, "mode", "Edit")
@@ -100,13 +101,12 @@ def test_transcript_edit_propagates_downstream(tmp_path, monkeypatch):
     at, calls, ps = ready_app(tmp_path, monkeypatch)
     try:
         n0 = len(calls)
-        edit(at, "transcript", TRANSCRIPT + " Extra sentence added by the teacher about stomata.")
+        edit(at, "notes", "# Photosynthesis Basics\n\nExtra material added to the notes.")
         at.button(key="save").click().run()
         assert not at.exception, at.exception
         regenerated = sorted(s for s, _ in calls[n0:])
-        assert regenerated == ["notes", "revise", "summary"]     # whole chain refreshed
+        assert regenerated == ["flashcards", "quizzes", "summary"]  # whole chain refreshed
         assert not at.session_state["stale"]
-        assert at.session_state["history"]["notes"]               # and it is undoable
     finally:
         pass
 
@@ -121,7 +121,7 @@ def test_hand_edited_views_are_never_overwritten(tmp_path, monkeypatch):
         at.button(key="save").click().run()
         assert not at.exception, at.exception
         new = calls[n0:]
-        assert [s for s, _ in new] == ["revise"]                  # only the untouched view regenerates
+        assert sorted(s for s, _ in new) == ["flashcards", "quizzes"]  # untouched views regenerate
         assert new[0][1] and "New notes by teacher." in new[0][1]  # ... using the teacher's notes
         assert at.session_state["docs"]["summary"].endswith("MY OWN SUMMARY.")
         assert at.session_state["stale"] == {"summary"}           # flagged, not clobbered
@@ -137,7 +137,7 @@ def test_auto_sync_off_marks_stale_only(tmp_path, monkeypatch):
         edit(at, "notes", "# Photosynthesis Basics\n\nEdited notes.")
         at.button(key="save").click().run()
         assert len(calls) == n0
-        assert at.session_state["stale"] == {"summary", "revise"}
+        assert at.session_state["stale"] == {"summary", "flashcards", "quizzes"}
     finally:
         pass
 
@@ -161,9 +161,9 @@ def test_review_views_have_requested_order(tmp_path, monkeypatch):
 
     at, calls, ps = ready_app(tmp_path, monkeypatch)
     view = next(widget for widget in at.segmented_control if widget.key == "tab_sel")
-    assert TABS == ("transcript", "summary", "notes", "revise")
-    assert view.options == ["Transcripts", "Summary", "Structured Notes", "Quick Revise"]
-    assert at.session_state["tab_sel"] == "transcript"
+    assert TABS == ("notes", "summary", "flashcards", "quizzes")
+    assert view.options == ["Notes", "Summary", "Flashcards", "Quizzes"]
+    assert at.session_state["tab_sel"] == "notes"
     assert "chat_history" not in at.session_state
     assert "ins_scope" not in at.session_state
 

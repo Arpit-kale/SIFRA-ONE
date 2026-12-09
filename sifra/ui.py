@@ -240,7 +240,7 @@ PHASES = [
      "Reading and verifying the recording.", "The recording is clear and ready."),
     ("transcribe", "Speech transcription", "Every spoken idea will be captured in full.",
      "Listening closely and capturing the words.", "A complete transcript is ready to review."),
-    ("compose", "Sifra One content processing", "Summary, structured notes, and revision questions follow.",
+    ("compose", "Sifra One content processing", "Notes, summary, flashcards, and quizzes follow.",
      "Organising the lecture into learning material.", "All four views have been prepared."),
     ("review", "Ready for teacher review", "Your edits and approval come last.",
      "The material is ready for your considered review.", "Reviewed and approved by the teacher."),
@@ -326,14 +326,14 @@ def processing_state(stage: str, elapsed: float, done: set[str], from_cache: boo
         "transcribing": ("Phase 02 · Transcription", "Listening for <em>every idea.</em>",
                          "Sifra One is moving through the recording carefully, preserving the lecture's natural language and flagging anything uncertain."),
         "composing": ("Phase 03 · Composition", "Shaping your <em>learning material.</em>",
-                      "The transcript is ready. Notes, a summary, and five revision questions are being prepared in parallel."),
+                      "The transcript is ready. Notes, summary, flashcards, and quizzes are being prepared in parallel."),
     }
     eb, title, lead = titles.get(stage, titles["transcribing"])
     chips = ""
     if stage == "composing":
         chips = '<div class="secs">' + "".join(
             f'<span class="chip {"ok" if s in done else "warn"}">{"✓" if s in done else "…"} {TAB_META[s].short}</span>'
-            for s in ("summary", "notes", "revise")) + "</div>"
+            for s in TABS) + "</div>"
     m, s = divmod(int(elapsed), 60)
     return h(f"""<div class="proc"><div class="spin"></div><div class="eyebrow" style="margin-top:1rem">{eb}</div>
       <h2>{title}</h2><p class="lead">{lead}</p>{chips}

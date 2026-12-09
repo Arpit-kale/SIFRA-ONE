@@ -253,7 +253,7 @@ class SifraEngine:
         return results
 
     def generate_materials(self, transcript: str, on_done=None, poll=None) -> dict[str, str]:
-        return self.generate_sections({s: (transcript, None) for s in ("summary", "notes", "revise")},
+        return self.generate_sections({s: (transcript, None) for s in ("notes", "summary", "flashcards", "quizzes")},
                                       on_done=on_done, poll=poll)
 
 # ---------------------------------------------------------------------- ffmpeg helpers
