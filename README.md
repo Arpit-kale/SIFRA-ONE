@@ -20,6 +20,7 @@ Docker: `docker build -t sifra-one . && docker run -p 8501:8501 -e GEMINI_API_KE
 | Repeat uploads | **SHA-256 content cache** — the same recording loads instantly, no model call (enabled by default; 7-day TTL) |
 | Resilience | Multi-key failover, model fallback chain, exponential backoff + jitter on transient errors |
 | UI speed | Player/waveform/seek and transcript search are `st.fragment`s, so they don't rerun the whole app; exports are `cache_data`-cached |
+| Custom commands | **Open-ended instructions** run against the canonical transcript and study materials. Every response is preserved as its own **editable artefact** (title, Markdown preview/edit, save, delete, individual or bulk `.md` download) — separate from the four standard views. Includes ready-made test commands for LinkedIn captions, weak arguments, assumptions, counterarguments, simplification, critical analysis, Hindi translation and discussion questions |
 | Editing | Edit / **Split (live preview)** / Preview, undo history, "reset to first draft", transcript search with highlighting |
 | Huge files | Up to **100 GB by default** (`MAX_AUDIO_MB`). Streamlit's transfer cap is also set to 100 GB in `.streamlit/config.toml`; the app validates the configured per-file limit. Audio is streamed to disk. With ffmpeg, long recordings are compressed to speech-grade mono and **split into 15-minute parts transcribed in parallel**, then stitched in order. Big files get a light preview copy so the player stays smooth |
 | Save + auto-sync | **Save** button on every view (shows unsaved count; tabs show ● unsaved / ⚠ out of date). Saving persists your edits (restored when you re-open the same recording) and **updates dependent views by default**: transcript → summary → notes/questions. Views you edited by hand are **never overwritten** — they are flagged with an *Update now* button. Titles follow edits instantly; undo via History |
@@ -37,6 +38,26 @@ sifra/cache.py    disk cache
 tests/            headless UI tests (mocked model) + mock launcher
 ```
 Test: `python -m pytest tests -q`. Preview without an API key: `streamlit run tests/mock_run.py`.
+
+## Custom commands
+Open **✨ Custom commands** after preparing a lecture. You can run any of the eight test commands in
+one click, or type your own title and open-ended instruction. Each result is saved as a separate,
+editable artefact and restored with the same recording's cache.
+
+The eight built-in test commands are:
+
+1. LinkedIn captioning post
+2. Find weak arguments
+3. Identify assumptions
+4. Generate opposing viewpoints
+5. Simplify the language
+6. Critical analysis
+7. Translate the output to Hindi
+8. Generate discussion questions
+
+Custom commands are generation-only. Audio/video **transcription remains a separate Gemini step**, and
+the canonical transcript keeps its original language. Standard outputs stay in English; a custom
+command can explicitly request another language (for example, Hindi).
 
 ## Notes
 - Model names default to the original app's (`gemini-3.6-flash`, `gemini-3.5-flash`); override with `GEMINI_MODELS`.

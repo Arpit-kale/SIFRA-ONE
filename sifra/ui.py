@@ -72,9 +72,18 @@ padding:7px 13px;font-size:11px;font-weight:600;white-space:nowrap;}
 .tiny{font-size:9.5px;color:#9a9488;}
 
 /* ---------- cards (keyed containers) ---------- */
-.st-key-ingest,.st-key-workspace{background:var(--paper);border:1px solid var(--line-cool)!important;border-radius:16px!important;
+.st-key-ingest,.st-key-workspace,.st-key-tr_left,.st-key-tr_right,.st-key-chat_ctx,.st-key-chat_main,.st-key-custom_left,.st-key-custom_main{background:var(--paper);border:1px solid var(--line-cool)!important;border-radius:16px!important;
 box-shadow:0 2px 8px rgba(0,0,0,.04);animation:rise .46s cubic-bezier(.2,.8,.2,1) both;padding:.4rem .55rem;}
-.st-key-workspace{animation-delay:.1s;min-height:700px;}
+.st-key-workspace,.st-key-tr_right,.st-key-chat_main,.st-key-custom_main{animation-delay:.1s;min-height:680px;}
+.st-key-custom_main [data-testid="stVerticalBlockBorderWrapper"]{border-color:var(--line)!important;border-radius:12px!important;background:#fdfcf9;}
+.st-key-custom_left [data-testid="stTextArea"] textarea{background:#fdfcf9!important;}
+.st-key-navrow{margin:-.45rem 0 .9rem;}
+.st-key-navrow [data-testid="stSegmentedControl"] button{padding:.45rem .95rem!important;}
+.cmd-card{border:1px solid var(--line);background:#fdfcf9;border-radius:10px;padding:.45rem .65rem;margin-bottom:.35rem;}
+.cmd-card b{font-size:11.5px;color:var(--navy);}
+.cmd-card span{display:block;font-size:10px;color:var(--muted);}
+.ctx-row{display:flex;justify-content:space-between;align-items:center;padding:.35rem .5rem;border-bottom:1px solid var(--line);font-size:11.5px;}
+.ctx-row:last-child{border-bottom:0;}
 .st-key-pipeline [data-testid="stMarkdownContainer"]{padding-bottom:1rem;}
 .st-key-pipeline{background:var(--paper);border:1px solid var(--line-cool);border-radius:13px;padding:.6rem .8rem 1rem;margin-top:.6rem;}
 [data-testid="stFileUploaderDropzone"]{border:1.5px dashed #d4d0c5!important;background:#fdfcf9!important;border-radius:13px!important;padding:1.1rem!important;transition:.2s;}
@@ -119,7 +128,7 @@ textarea{font-family:var(--sans)!important;font-size:.93rem!important;line-heigh
 
 /* ---------- warm parchment polish ---------- */
 .st-key-hdr{background:rgba(251,249,245,.94);position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);}
-.st-key-ingest:hover,.st-key-workspace:hover,.st-key-pipeline:hover{border-color:rgba(169,134,91,.38)!important;
+.st-key-ingest:hover,.st-key-workspace:hover,.st-key-pipeline:hover,.st-key-tr_left:hover,.st-key-tr_right:hover,.st-key-chat_ctx:hover,.st-key-chat_main:hover,.st-key-custom_left:hover,.st-key-custom_main:hover{border-color:rgba(169,134,91,.38)!important;
 box-shadow:0 8px 24px rgba(51,65,85,.055)!important;}
 [data-testid="stSegmentedControl"] button{border:0!important;color:var(--muted)!important;}
 [data-testid="stSegmentedControl"] button[aria-checked="true"]{background:var(--terra-soft)!important;color:var(--terra-deep)!important;
@@ -224,12 +233,12 @@ def _logo_data_uri() -> str:
 
 
 # ---------------------------------------------------------------- components
-def header(status_label: str, tone: str, date_label: str) -> str:
+def header(status_label: str, tone: str, date_label: str, section_label: str = "Lecture workspace") -> str:
     return h(f"""
     <div class="sf-header">
       <div class="sf-brand"><img class="sf-logo" src="{_logo_data_uri()}" alt="Sifra One logo">
         <div><div class="sf-name">Sifra One</div><div class="sf-sub">Teacher Companion</div></div></div>
-      <div class="sf-mid"><span class="eyebrow" style="letter-spacing:.16em">Lecture workspace</span>
+      <div class="sf-mid"><span class="eyebrow" style="letter-spacing:.16em">{esc(section_label)}</span>
         <span class="sep"></span><span>{esc(date_label)}</span></div>
       <div class="sf-pill {tone}" role="status"><b></b>{esc(status_label)}</div>
     </div>""")

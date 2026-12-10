@@ -14,12 +14,23 @@ except Exception:  # pragma: no cover
 TABS = ("notes", "summary", "flashcards", "quizzes")
 
 AUDIO_EXTENSIONS = (".mp3", ".wav", ".m4a", ".aac")
+VIDEO_EXTENSIONS = (".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v")
+MEDIA_EXTENSIONS = AUDIO_EXTENSIONS + VIDEO_EXTENSIONS
 MIME_BY_EXTENSION = {
     ".mp3": "audio/mpeg",
     ".wav": "audio/wav",
     ".m4a": "audio/mp4",
     ".aac": "audio/aac",
 }
+VIDEO_MIME_BY_EXTENSION = {
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".mkv": "video/x-matroska",
+    ".webm": "video/webm",
+    ".avi": "video/x-msvideo",
+    ".m4v": "video/mp4",
+}
+MEDIA_MIME_BY_EXTENSION = {**MIME_BY_EXTENSION, **VIDEO_MIME_BY_EXTENSION}
 
 
 @dataclass(frozen=True)
@@ -59,6 +70,15 @@ GENERIC_HEADINGS = {
 # Same default model chain as the original app; override with GEMINI_MODELS.
 DEFAULT_MODELS = ("gemini-3.6-flash", "gemini-3.5-flash")
 
+LLM_PROVIDERS = ("gemini", "openrouter")
+TRANSCRIPTION_PROVIDERS = ("gemini",)
+OPENROUTER_DEFAULT_MODELS = (
+    "google/gemini-2.0-flash-exp:free",
+    "meta-llama/llama-3.3-70b-instruct:free",
+    "qwen/qwen-2.5-72b-instruct:free",
+    "openai/gpt-4o-mini",
+)
+
 # Token budgets per generated section (mirrors the original service).
 MAX_TOKENS = {
     "transcript": 32_768,
@@ -66,6 +86,7 @@ MAX_TOKENS = {
     "summary": 4_096,
     "flashcards": 4_096,
     "quizzes": 4_096,
+    "chat": 4_096,
 }
 
 
@@ -95,6 +116,29 @@ def get_models() -> tuple[str, ...]:
         if models:
             return models
     return DEFAULT_MODELS
+
+
+def get_llm_provider() -> str:
+    val = _secret("LLM_PROVIDER").lower()
+    return val if val in LLM_PROVIDERS else "gemini"
+
+
+def get_transcription_provider() -> str:
+    val = _secret("TRANSCRIPTION_PROVIDER").lower()
+    return val if val in TRANSCRIPTION_PROVIDERS else "gemini"
+
+
+def get_openrouter_api_key() -> str:
+    return _secret("OPENROUTER_API_KEY")
+
+
+def get_openrouter_models() -> tuple[str, ...]:
+    raw = _secret("OPENROUTER_MODELS") or _secret("OPENROUTER_MODEL")
+    if raw:
+        models = tuple(m.strip() for m in raw.split(",") if m.strip())
+        if models:
+            return models
+    return OPENROUTER_DEFAULT_MODELS
 
 
 def get_max_audio_mb() -> int:

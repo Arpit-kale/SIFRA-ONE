@@ -63,3 +63,157 @@ SECTION_PROMPTS = {
     "flashcards": (FLASHCARDS_PROMPT, FLASHCARDS_FORMAT),
     "quizzes": (REVISION_PROMPT, REVISION_FORMAT),
 }
+
+CUSTOM_COMMAND_FORMAT = (
+    "Return polished Markdown only, without code fences or conversational preamble. "
+    "Stay faithful to the supplied source material, avoid inventing facts, and clearly "
+    "separate direct evidence from your own analysis. This response will be saved as a "
+    "standalone, editable teacher artefact."
+)
+
+# Ready-made prompts for the Custom Commands studio. Each one is passed as a single
+# open-ended instruction, with the lecture transcript/materials supplied as context.
+CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
+    {
+        "id": "linkedin",
+        "label": "LinkedIn caption",
+        "icon": "💼",
+        "title": "LinkedIn captioning post",
+        "prompt": (
+            "Create a fresh LinkedIn captioning post based on this article. Give it an engaging "
+            "opening, capture the central argument, and end with a thought-provoking question. "
+            "Avoid simply repeating the article's existing caption."
+        ),
+    },
+    {
+        "id": "weak-arguments",
+        "label": "Find weak arguments",
+        "icon": "🧩",
+        "title": "Weak arguments",
+        "prompt": (
+            "Identify the weak or inadequately supported arguments in this article. Explain why "
+            "each one is weak."
+        ),
+    },
+    {
+        "id": "assumptions",
+        "label": "Identify assumptions",
+        "icon": "🔎",
+        "title": "Underlying assumptions",
+        "prompt": (
+            "Identify the underlying assumptions made by the author. Distinguish explicit "
+            "statements from implicit assumptions."
+        ),
+    },
+    {
+        "id": "counterarguments",
+        "label": "Opposing views",
+        "icon": "⚖️",
+        "title": "Opposing viewpoints",
+        "prompt": (
+            "Present three credible counterarguments or alternative perspectives to the author's "
+            "central thesis."
+        ),
+    },
+    {
+        "id": "simplify",
+        "label": "Simplify language",
+        "icon": "✨",
+        "title": "Simplified explanation",
+        "prompt": (
+            "Explain the article in simpler language without losing its key ideas, nuances, or "
+            "arguments."
+        ),
+    },
+    {
+        "id": "critical-analysis",
+        "label": "Critical analysis",
+        "icon": "🧠",
+        "title": "Critical analysis",
+        "prompt": (
+            "Critically analyze the article. Identify its central thesis, supporting evidence, "
+            "strengths, limitations, and possible implications."
+        ),
+    },
+    {
+        "id": "translate-hindi",
+        "label": "Translate to Hindi",
+        "icon": "🌐",
+        "title": "Hindi translation of notes",
+        "prompt": (
+            "Convert the generated notes into Hindi, retaining important technical terms and "
+            "concepts in English where appropriate."
+        ),
+    },
+    {
+        "id": "discussion-questions",
+        "label": "Discussion questions",
+        "icon": "💬",
+        "title": "Classroom discussion questions",
+        "prompt": (
+            "Create five thought-provoking classroom discussion questions based on this article. "
+            "Encourage students to think critically rather than merely recall facts."
+        ),
+    },
+)
+
+CHAT_SYSTEM_PROMPT = (
+    f"{SIFRA_PERSONA}\n\n"
+    "You are now in the Teacher Companion Chat. Answer the teacher's questions and commands "
+    "using the current canonical lecture transcript and study materials provided in context. "
+    "If the teacher has edited notes or materials, treat those edits as authoritative. "
+    "Do not invent facts outside the lecture context; if something is missing or marked [unclear], "
+    "state that clearly."
+)
+
+CHAT_COMMANDS: tuple[dict[str, str], ...] = (
+    {
+        "cmd": "/summarize",
+        "label": "Summarize",
+        "icon": "📝",
+        "description": "Concise key takeaways",
+        "prompt": "Provide a concise, structured summary of the key takeaways and main objectives from the lecture.",
+    },
+    {
+        "cmd": "/explain",
+        "label": "Explain",
+        "icon": "💡",
+        "description": "Clarify core concepts",
+        "prompt": "Explain the core concepts in this lecture clearly, using examples and analogies grounded in the transcript.",
+    },
+    {
+        "cmd": "/quiz",
+        "label": "Quiz",
+        "icon": "💬",
+        "description": "Extra practice questions",
+        "prompt": "Create 5 classroom review questions based strictly on the lecture, with a brief answer key at the end.",
+    },
+    {
+        "cmd": "/flashcards",
+        "label": "Flashcards",
+        "icon": "💳",
+        "description": "Active-recall pairs",
+        "prompt": "Generate 6 concise Front/Back active-recall flashcards covering the most important concepts in the lecture.",
+    },
+    {
+        "cmd": "/lesson-plan",
+        "label": "Lesson plan",
+        "icon": "🗂️",
+        "description": "Classroom teaching outline",
+        "prompt": "Draft a practical 45-minute classroom lesson plan based on this lecture, including learning objectives, pacing, and a check-for-understanding activity.",
+    },
+    {
+        "cmd": "/simplify",
+        "label": "Simplify",
+        "icon": "✨",
+        "description": "Accessible student level",
+        "prompt": "Rewrite the main ideas of this lecture in simpler, accessible language for students encountering the topic for the first time.",
+    },
+    {
+        "cmd": "/gaps",
+        "label": "Find gaps",
+        "icon": "🔍",
+        "description": "Flag unclear passages",
+        "prompt": "Review the transcript and materials for [unclear] passages, ambiguities, or gaps that the teacher should clarify in class.",
+    },
+)

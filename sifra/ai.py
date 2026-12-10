@@ -15,13 +15,17 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
+import requests
 from google import genai
 from google.genai import types
 
+from .audio import ffmpeg_exe
 from .config import (
     MAX_TOKENS,
+    OPENROUTER_DEFAULT_MODELS,
 )
 from .prompts import (
+    CHAT_SYSTEM_PROMPT,
     SECTION_PROMPTS,
     SIFRA_PERSONA,
     TRANSCRIPT_FORMAT,
@@ -68,17 +72,35 @@ def friendly_error(exc: BaseException) -> str:
 class EngineConfig:
     api_keys: Sequence[str]
     models: Sequence[str]
+    llm_provider: str = "gemini"
+    openrouter_api_key: str = ""
+    openrouter_models: Sequence[str] = OPENROUTER_DEFAULT_MODELS
+    transcription_provider: str = "gemini"
 
 
 class SifraEngine:
     def __init__(self, config: EngineConfig):
         self.keys = list(config.api_keys)
         self.models = list(config.models)
+        self.llm_provider = (config.llm_provider or "gemini").lower()
+        self.openrouter_api_key = (config.openrouter_api_key or "").strip()
+        self.openrouter_models = list(config.openrouter_models or OPENROUTER_DEFAULT_MODELS)
+        self.transcription_provider = (config.transcription_provider or "gemini").lower()
 
     # ------------------------------------------------------------------ plumbing
     @property
-    def configured(self) -> bool:
+    def transcription_configured(self) -> bool:
         return bool(self.keys)
+
+    @property
+    def generation_configured(self) -> bool:
+        if self.llm_provider == "openrouter":
+            return bool(self.openrouter_api_key)
+        return bool(self.keys)
+
+    @property
+    def configured(self) -> bool:
+        return self.generation_configured
 
     @staticmethod
     def _client(key: str, timeout_ms: int) -> genai.Client:
@@ -212,6 +234,70 @@ class SifraEngine:
         finally:
             shutil.rmtree(workdir, ignore_errors=True)
 
+    def _generate_openrouter(
+        self,
+        messages: list[dict[str, str]],
+        system_prompt: str,
+        max_tokens: int,
+        temperature: float = 0.2,
+    ) -> str:
+        if not self.openrouter_api_key:
+            raise SifraError(
+                "NOT_CONFIGURED",
+                "OpenRouter is selected, but OPENROUTER_API_KEY is not set in secrets or environment.",
+            )
+        headers = {
+            "Authorization": f"Bearer {self.openrouter_api_key}",
+            "Content-Type": "application/json",
+            "X-Title": "Sifra One",
+        }
+        payload_messages = [{"role": "system", "content": system_prompt}, *messages]
+        last: BaseException | None = None
+        for model in self.openrouter_models:
+            for attempt in range(RETRIES_PER_MODEL):
+                try:
+                    resp = requests.post(
+                        "https://openrouter.ai/api/v1/chat/completions",
+                        headers=headers,
+                        json={
+                            "model": model,
+                            "messages": payload_messages,
+                            "temperature": temperature,
+                            "max_tokens": max_tokens,
+                        },
+                        timeout=120,
+                    )
+                    if resp.status_code in (429, 500, 502, 503, 504):
+                        last = SifraError("TRANSIENT", f"OpenRouter returned HTTP {resp.status_code} for {model}.")
+                        time.sleep(min(8.0, (2 ** attempt) + random.random()))
+                        continue
+                    if resp.status_code in (401, 403):
+                        raise SifraError("NOT_CONFIGURED", "OpenRouter rejected OPENROUTER_API_KEY. Check your key and try again.")
+                    if resp.status_code == 402:
+                        raise SifraError("QUOTA", "OpenRouter returned payment/credit required for this model. Choose a free or funded model.")
+                    resp.raise_for_status()
+                    data = resp.json()
+                    text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+                    text = text.strip()
+                    if text:
+                        return text
+                    last = SifraError("EMPTY_RESPONSE", FRIENDLY["EMPTY_RESPONSE"])
+                    break
+                except SifraError as exc:
+                    if exc.code in {"NOT_CONFIGURED", "QUOTA"}:
+                        raise
+                    last = exc
+                    break
+                except Exception as exc:
+                    last = exc
+                    msg = str(exc).lower()
+                    if any(t in msg for t in ("timeout", "connection", "reset")):
+                        time.sleep(min(8.0, (2 ** attempt) + random.random()))
+                        continue
+                    break
+        assert last is not None
+        raise last
+
     # ------------------------------------------------------------------ text sections
     def generate_section(self, section: str, transcript: str, notes: str | None = None) -> str:
         """`notes` = teacher-edited notes; when given they take precedence over the transcript."""
@@ -221,7 +307,55 @@ class SifraEngine:
             extra = ("\n\nTeacher-edited lecture notes (authoritative; where they differ from the "
                      f"transcript, follow the notes):\n{notes}")
         text = f"{prompt}\n\nLecture transcript:\n{transcript}{extra}\n\n{fmt}"
+        if self.llm_provider == "openrouter":
+            return self._generate_openrouter([{"role": "user", "content": text}], SIFRA_PERSONA, MAX_TOKENS[section])
         return self._with_key(lambda c: self._generate(c, text, MAX_TOKENS[section]))
+
+    def chat(self, messages: list[dict[str, str]], context: str) -> str:
+        """Answer a teacher chat turn grounded in the canonical transcript and materials."""
+        system_prompt = f"{CHAT_SYSTEM_PROMPT}\n\n{context}" if context else CHAT_SYSTEM_PROMPT
+        if self.llm_provider == "openrouter":
+            return self._generate_openrouter(messages, system_prompt, MAX_TOKENS["chat"], temperature=0.3)
+
+        # Gemini: format conversation history cleanly into contents with system_instruction
+        formatted = []
+        for m in messages:
+            role = "model" if m.get("role") == "assistant" else "user"
+            formatted.append(types.Content(role=role, parts=[types.Part.from_text(text=m.get("content", ""))]))
+
+        def _op(client: genai.Client) -> str:
+            last: BaseException | None = None
+            for model in self.models:
+                for attempt in range(RETRIES_PER_MODEL):
+                    try:
+                        response = client.models.generate_content(
+                            model=model,
+                            contents=formatted,
+                            config=types.GenerateContentConfig(
+                                system_instruction=system_prompt,
+                                temperature=0.3,
+                                max_output_tokens=MAX_TOKENS["chat"],
+                            ),
+                        )
+                        text = (response.text or "").strip()
+                        if text:
+                            return text
+                        last = SifraError("EMPTY_RESPONSE", FRIENDLY["EMPTY_RESPONSE"])
+                        break
+                    except Exception as exc:
+                        last = exc
+                        msg = str(exc).lower()
+                        transient = any(
+                            t in msg for t in ("429", "500", "502", "503", "504", "unavailable",
+                                               "overloaded", "deadline", "timeout", "reset")
+                        )
+                        if not transient:
+                            break
+                        time.sleep(min(8.0, (2 ** attempt) + random.random()))
+            assert last is not None
+            raise last
+
+        return self._with_key(_op)
 
     def generate_sections(
         self,
@@ -258,16 +392,17 @@ class SifraEngine:
 
 # ---------------------------------------------------------------------- ffmpeg helpers
 def have_ffmpeg() -> bool:
-    return shutil.which("ffmpeg") is not None
+    return ffmpeg_exe() is not None
 
 
 def prepare_segments(path: str, workdir: str, duration: float | None) -> list[tuple[str, str | None]]:
     """[(file, mime_or_None)]. Falls back to the untouched original on any problem."""
+    exe = ffmpeg_exe()
     size = os.path.getsize(path)
-    if not have_ffmpeg() or (size < SMALL_FILE_BYTES and (duration or 0) < SEGMENT_SECONDS):
+    if not exe or (size < SMALL_FILE_BYTES and (duration or 0) < SEGMENT_SECONDS):
         return [(path, None)]
     pattern = os.path.join(workdir, "part_%03d.mp3")
-    cmd = ["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k",
+    cmd = [exe, "-v", "error", "-y", "-i", path, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k",
            "-f", "segment", "-segment_time", str(SEGMENT_SECONDS), "-reset_timestamps", "1", pattern]
     try:
         subprocess.run(cmd, check=True, capture_output=True, timeout=3 * 3600)

@@ -42,10 +42,33 @@ def _duration_mutagen(path: str) -> float | None:
     return None
 
 
+def ffmpeg_exe() -> str | None:
+    """Return system ffmpeg if on PATH, otherwise imageio-ffmpeg's bundled binary if available."""
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    try:
+        import imageio_ffmpeg
+
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if exe and os.path.exists(exe):
+            return exe
+    except Exception:
+        pass
+    return None
+
+
+def ffprobe_exe() -> str | None:
+    return shutil.which("ffprobe")
+
+
 def _duration_ffprobe(path: str) -> float | None:
+    exe = ffprobe_exe()
+    if not exe:
+        return None
     try:
         out = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+            [exe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
             capture_output=True, text=True, timeout=30).stdout.strip()
         return float(out) if out else None
     except Exception:
@@ -63,15 +86,19 @@ def _envelope(samples: np.ndarray, bins: int) -> np.ndarray:
     return np.clip(peaks / top, 0.04, 1.0)
 
 
-def _peaks_ffmpeg(path: str, bins: int, rate: int = 2000) -> np.ndarray | None:
+def _peaks_ffmpeg(path: str, bins: int, rate: int = 2000) -> tuple[np.ndarray, float] | None:
     """Stream-decode to 2 kHz mono PCM: constant memory even for multi-GB files."""
+    exe = ffmpeg_exe()
+    if not exe:
+        return None
     try:
         proc = subprocess.run(
-            ["ffmpeg", "-v", "error", "-i", path, "-ac", "1", "-ar", str(rate), "-f", "s16le", "pipe:1"],
+            [exe, "-v", "error", "-i", path, "-vn", "-ac", "1", "-ar", str(rate), "-f", "s16le", "pipe:1"],
             capture_output=True, timeout=600)
         if proc.returncode != 0 or not proc.stdout:
             return None
-        return _envelope(np.frombuffer(proc.stdout, dtype=np.int16), bins)
+        samples = np.frombuffer(proc.stdout, dtype=np.int16)
+        return _envelope(samples, bins), samples.size / float(rate)
     except Exception:
         return None
 
@@ -95,13 +122,32 @@ def _peaks_wav(path: str, bins: int) -> tuple[np.ndarray, float] | None:
         return None
 
 
+def extract_audio_from_video(video_path: str, digest: str, workdir: str) -> str:
+    """Extract a mono 16 kHz MP3 audio track from a video file using FFmpeg."""
+    exe = ffmpeg_exe()
+    if not exe:
+        raise RuntimeError("FFmpeg is required to extract audio from video files.")
+    os.makedirs(workdir, exist_ok=True)
+    out = os.path.join(workdir, f"{digest[:24]}_extracted.mp3")
+    if os.path.exists(out) and os.path.getsize(out) > 0:
+        return out
+    cmd = [exe, "-v", "error", "-y", "-i", video_path, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k", out]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
+    if proc.returncode != 0 or not os.path.exists(out) or os.path.getsize(out) == 0:
+        raise RuntimeError("Could not extract an audio track from this video file.")
+    return out
+
+
 def make_preview(path: str, digest: str, workdir: str) -> str | None:
     """Small 32 kbps mono preview so the browser player stays smooth for huge recordings."""
+    exe = ffmpeg_exe()
+    if not exe:
+        return None
     out = os.path.join(workdir, f"{digest[:16]}_preview.mp3")
     if os.path.exists(out):
         return out
     try:
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path, "-vn", "-ac", "1", "-ar", "16000",
+        subprocess.run([exe, "-v", "error", "-y", "-i", path, "-vn", "-ac", "1", "-ar", "16000",
                         "-b:a", "32k", out], check=True, capture_output=True, timeout=1800)
         return out
     except Exception:
@@ -110,7 +156,10 @@ def make_preview(path: str, digest: str, workdir: str) -> str | None:
 
 def analyse_audio(path: str, ext: str, bins: int = 140) -> AudioInfo:
     duration = _duration_mutagen(path) or _duration_ffprobe(path)
-    peaks = _peaks_ffmpeg(path, bins) if shutil.which("ffmpeg") else None
+    peaks = None
+    res_ff = _peaks_ffmpeg(path, bins)
+    if res_ff:
+        peaks, duration = res_ff[0], duration or res_ff[1]
     if peaks is None and ext == ".wav":
         res = _peaks_wav(path, bins)
         if res:
