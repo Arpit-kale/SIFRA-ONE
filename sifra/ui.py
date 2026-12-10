@@ -353,8 +353,9 @@ def processing_state(stage: str, elapsed: float, done: set[str], from_cache: boo
       <div class="timer">Elapsed {m}:{s:02d} · {esc(detail) if detail else "longer recordings take a little more time"}</div></div>""")
 
 
-def footer() -> str:
-    return h("""<div class="sf-footer"><div><b>Sifra One</b> <span class="u">Teacher Companion</span></div>
+def footer(version: str = "") -> str:
+    build = f'<span class="u">v{esc(version)}</span>' if version else ""
+    return h(f"""<div class="sf-footer"><div><b>Sifra One</b> <span class="u">Teacher Companion</span> {build}</div>
       <div>A considered workspace for the classroom.</div></div>""")
 
 

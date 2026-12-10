@@ -15,7 +15,7 @@ from datetime import datetime
 
 import streamlit as st
 
-from sifra import audio, cache
+from sifra import __version__, audio, cache
 from sifra import ui
 from sifra.ai import EngineConfig, SifraEngine, SifraError, friendly_error, have_ffmpeg
 from sifra.config import (
@@ -1441,7 +1441,7 @@ def main() -> None:
         if ss.stage == "verifying":
             run_pipeline(engine, pl_slot, ws_slot, hdr_slot, date_label)
 
-    st.markdown(ui.footer(), unsafe_allow_html=True)
+    st.markdown(ui.footer(__version__), unsafe_allow_html=True)
     flush_toasts()
 
 
