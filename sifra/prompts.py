@@ -79,6 +79,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
         "label": "LinkedIn caption",
         "icon": ":material/work:",
         "title": "LinkedIn captioning post",
+        "help": "Draft a post with a strong hook, the central argument, and a closing question.",
         "prompt": (
             "Create a fresh LinkedIn captioning post based on this article. Give it an engaging "
             "opening, capture the central argument, and end with a thought-provoking question. "
@@ -90,6 +91,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
         "label": "Find weak arguments",
         "icon": ":material/extension:",
         "title": "Weak arguments",
+        "help": "Surface claims that lack evidence and explain what makes them weak.",
         "prompt": (
             "Identify the weak or inadequately supported arguments in this article. Explain why "
             "each one is weak."
@@ -100,6 +102,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
         "label": "Identify assumptions",
         "icon": ":material/search:",
         "title": "Underlying assumptions",
+        "help": "Separate explicit claims from the implicit assumptions beneath them.",
         "prompt": (
             "Identify the underlying assumptions made by the author. Distinguish explicit "
             "statements from implicit assumptions."
@@ -110,6 +113,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
         "label": "Opposing views",
         "icon": ":material/balance:",
         "title": "Opposing viewpoints",
+        "help": "Present credible counterarguments to the central thesis.",
         "prompt": (
             "Present three credible counterarguments or alternative perspectives to the author's "
             "central thesis."
@@ -120,6 +124,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
         "label": "Simplify language",
         "icon": ":material/auto_awesome:",
         "title": "Simplified explanation",
+        "help": "Rewrite the material in clearer, plainer language.",
         "prompt": (
             "Explain the article in simpler language without losing its key ideas, nuances, or "
             "arguments."
@@ -130,6 +135,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
         "label": "Critical analysis",
         "icon": ":material/psychology:",
         "title": "Critical analysis",
+        "help": "Weigh the thesis, evidence, strengths, limits, and implications.",
         "prompt": (
             "Critically analyze the article. Identify its central thesis, supporting evidence, "
             "strengths, limitations, and possible implications."
@@ -140,6 +146,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
         "label": "Translate to Hindi",
         "icon": ":material/language:",
         "title": "Hindi translation of notes",
+        "help": "Translate the material into natural Hindi, keeping key technical terms.",
         "prompt": (
             "Convert the generated notes into Hindi, retaining important technical terms and "
             "concepts in English where appropriate."
@@ -150,6 +157,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
         "label": "Discussion questions",
         "icon": ":material/forum:",
         "title": "Classroom discussion questions",
+        "help": "Generate five classroom prompts that reward critical thinking.",
         "prompt": (
             "Create five thought-provoking classroom discussion questions based on this article. "
             "Encourage students to think critically rather than merely recall facts."
