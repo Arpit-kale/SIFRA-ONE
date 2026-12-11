@@ -34,7 +34,7 @@ from sifra.textutils import (
 APP_LOGO = os.path.join(os.path.dirname(__file__), "Logo.jpg")
 st.set_page_config(
     page_title="Sifra One", page_icon=APP_LOGO, layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 ui.inject_css()
 
@@ -42,15 +42,21 @@ MAX_HISTORY = 8
 MODES = ["Edit", "Split", "Preview"]
 PAGES = ("workspace", "transcription", "chat", "custom")
 PAGE_LABELS = {
-    "workspace": "🗂️ Workspace",
-    "transcription": "🎙️ Transcription",
-    "chat": "💬 AI Chat",
-    "custom": "✨ Custom commands",
+    "workspace": ":material/folder_open: Workspace",
+    "transcription": ":material/mic: Transcription",
+    "chat": ":material/forum: AI Chat",
+    "custom": ":material/auto_awesome: Custom commands",
 }
+NAV_ITEMS = (
+    ("workspace", "Workspace", ":material/folder_open:"),
+    ("transcription", "Transcription", ":material/mic:"),
+    ("chat", "AI Chat", ":material/forum:"),
+    ("custom", "Custom commands", ":material/auto_awesome:"),
+)
 ALL_VIEWS = ("transcript", *TABS)
 VIEW_META: dict[str, TabMeta] = {
     "transcript": TabMeta(
-        "Transcript", "Transcript", "Canonical lecture transcript", "🎙️",
+        "Transcript", "Transcript", "Canonical lecture transcript", "mic",
         "Lecture Transcript", "Verbatim speech",
     ),
     **TAB_META,
@@ -155,7 +161,7 @@ def sync_editors() -> None:
                 ss.topic = extract_topic(ss.docs["notes"], ss.docs["summary"], ss.topic)
     if changed and ss.approved:
         ss.approved, ss.approved_at = False, None
-        toast("Approval cleared — save your edits and approve again before export.", "✏️")
+        toast("Approval cleared — save your edits and approve again before export.", ":material/edit:")
     if ss.get("tab_sel") not in TABS:
         ss.tab_sel = "notes"
     if ss.get("mode") is None:
@@ -219,7 +225,7 @@ def accept_upload(uploaded) -> None:
         problem = "Files over 1.9 GB need ffmpeg installed on the server so Sifra One can compress them first."
     if problem:
         ss.inline_error = problem
-        toast(problem, "⚠️")
+        toast(problem, ":material/error:")
         return
     os.makedirs(AUDIO_DIR, exist_ok=True)
     purge_old_audio()
@@ -247,7 +253,7 @@ def accept_upload(uploaded) -> None:
             audio_size = os.path.getsize(audio_path)
         except Exception as exc:
             ss.inline_error = str(exc)
-            toast(ss.inline_error, "⚠️")
+            toast(ss.inline_error, ":material/error:")
             return
 
     had = bool(ss.file_hash)
@@ -266,7 +272,7 @@ def accept_upload(uploaded) -> None:
         ("A new recording is ready — the previous draft was cleared." if had else
          "Recording added — check the preview, then prepare the material.")
     )
-    toast(msg, "🎬" if is_video else "🎧")
+    toast(msg, ":material/movie:" if is_video else ":material/headphones:")
 
 
 def apply_text_source(text: str, title: str = "") -> bool:
@@ -275,7 +281,7 @@ def apply_text_source(text: str, title: str = "") -> bool:
     cleaned = clean_transcript(text)
     if len(cleaned) < 20:
         ss.inline_error = "Enter at least a couple of sentences (20+ characters) to prepare learning material."
-        toast(ss.inline_error, "⚠️")
+        toast(ss.inline_error, ":material/error:")
         return False
     digest = audio.sha256(cleaned.encode("utf-8"))
     reset_workspace(keep_file=False)
@@ -424,10 +430,10 @@ def run_pipeline(engine: SifraEngine, pl_slot, ws_slot, hdr_slot, date_label: st
             if ss.use_cache and ss.file_hash:
                 cache.save(ss.file_hash, {"transcript": transcript, **materials})
             apply_materials(transcript, materials, from_cache=False)
-        toast("Learning material is ready — review each view, save, then approve it for export.", "✅")
+        toast("Learning material is ready — review each view, save, then approve it for export.", ":material/check_circle:")
     except Exception as exc:  # noqa: BLE001 - surfaced as a friendly message
         ss.update(stage="error", failed_phase=phase, error=friendly_error(exc))
-        toast(ss.error, "⚠️")
+        toast(ss.error, ":material/error:")
     st.rerun()
 
 
@@ -470,7 +476,7 @@ def regenerate(engine: SifraEngine, tab: str) -> None:
                 notes = ss.docs["notes"] if tab in ("summary", "flashcards", "quizzes") and "notes" in ss.touched else None
                 text = clean_markdown(engine.generate_section(tab, source, notes))
     except Exception as exc:  # noqa: BLE001
-        toast(friendly_error(exc), "⚠️")
+        toast(friendly_error(exc), ":material/error:")
         return
     _install(tab, text)
     if tab == "transcript":
@@ -478,7 +484,7 @@ def regenerate(engine: SifraEngine, tab: str) -> None:
     elif tab == "notes":
         ss.stale |= {d for d in DOWNSTREAM["notes"] if d in ss.touched}
     ss.update(approved=False, approved_at=None)
-    toast(f"{VIEW_META[tab].short} refreshed." + (" Other views can be updated from it." if tab == "transcript" else ""), "🔄")
+    toast(f"{VIEW_META[tab].short} refreshed." + (" Other views can be updated from it." if tab == "transcript" else ""), ":material/refresh:")
 
 
 def refresh_stale_views(engine: SifraEngine, include_touched: bool = False) -> None:
@@ -488,7 +494,7 @@ def refresh_stale_views(engine: SifraEngine, include_touched: bool = False) -> N
     if not targets:
         return
     if len(ss.docs["transcript"].strip()) < 20:
-        toast("Add a little more transcript text before refreshing materials.", "⚠️")
+        toast("Add a little more transcript text before refreshing materials.", ":material/error:")
         return
     try:
         with st.spinner("Refreshing out-of-date views…"):
@@ -498,9 +504,9 @@ def refresh_stale_views(engine: SifraEngine, include_touched: bool = False) -> N
             for d, text in results.items():
                 _install(d, clean_markdown(text))
         ss.update(approved=False, approved_at=None)
-        toast(f"Refreshed {', '.join(VIEW_META[d].short for d in targets)}.", "🔄")
+        toast(f"Refreshed {', '.join(VIEW_META[d].short for d in targets)}.", ":material/refresh:")
     except Exception as exc:  # noqa: BLE001
-        toast(friendly_error(exc), "⚠️")
+        toast(friendly_error(exc), ":material/error:")
 
 
 def save_all(engine: SifraEngine) -> None:
@@ -510,7 +516,7 @@ def save_all(engine: SifraEngine) -> None:
     ss = st.session_state
     changed = unsaved_tabs()
     if not changed:
-        toast("Everything is already saved.", "✔️")
+        toast("Everything is already saved.", ":material/check:")
         return
     ss.saved = copy.deepcopy(ss.docs)
     ss.saved_at = datetime.now().strftime("%H:%M")
@@ -532,14 +538,14 @@ def save_all(engine: SifraEngine) -> None:
                     _install(d, clean_markdown(text))
                 status.update(label=f"Updated {', '.join(VIEW_META[d].short for d in auto)}", state="complete")
             toast(f"Saved {names}. Updated {', '.join(VIEW_META[d].short for d in auto)} to match "
-                  "(undo from History).", "💾")
+                  "(undo from History).", ":material/save:")
         except Exception as exc:  # noqa: BLE001
             ss.stale |= set(auto)
-            toast(f"Saved {names}, but related views could not be updated: {friendly_error(exc)}", "⚠️")
+            toast(f"Saved {names}, but related views could not be updated: {friendly_error(exc)}", ":material/error:")
     else:
         ss.stale |= set(auto)
         suffix = " Related views are marked out of date." if (auto or manual) else ""
-        toast(f"Saved {names}.{suffix}", "💾")
+        toast(f"Saved {names}.{suffix}", ":material/save:")
     ss.update(approved=False, approved_at=None)
 
 
@@ -559,7 +565,7 @@ def restore(tab: str, source: str) -> None:
     elif tab == "notes":
         ss.topic = extract_topic(ss.docs["notes"], ss.docs["summary"], ss.topic)
     ss.update(approved=False, approved_at=None)
-    toast(f"{VIEW_META[tab].short} restored — save to keep it.", "↩️")
+    toast(f"{VIEW_META[tab].short} restored — save to keep it.", ":material/undo:")
 
 
 def approve() -> None:
@@ -575,7 +581,7 @@ def approve() -> None:
     msg = "Approved for export — this workspace now carries your teacher review mark."
     if ss.stale:
         msg += " Note: some views are still marked out of date."
-    toast(msg, "🛡️")
+    toast(msg, ":material/verified_user:")
 
 
 # ============================================================== views
@@ -595,7 +601,7 @@ def audio_panel() -> None:
     ss = st.session_state
     info = ss.audio_info
     dur = info.duration if info else None
-    chips = [f"🎧 {ss.file_ext.upper().lstrip('.')}", format_bytes(ss.file_size)]
+    chips = [ss.file_ext.upper().lstrip('.'), format_bytes(ss.file_size)]
     if dur:
         chips.insert(1, format_clock(dur))
     if info and info.bitrate_kbps:
@@ -624,7 +630,7 @@ def media_or_text_ingest(engine: SifraEngine, key_prefix: str = "") -> None:
     """Shared source ingest: Audio/Video upload (with FFmpeg extraction) or direct Text input."""
     ss = st.session_state
     busy = ss.stage in ("verifying", "transcribing", "composing")
-    mode_labels = {"media": "🎧 Audio / Video", "text": "📝 Text input"}
+    mode_labels = {"media": ":material/headphones: Audio / Video", "text": ":material/notes: Text input"}
     src_key = f"{key_prefix}src_mode_sel"
     ss.setdefault(src_key, ss.source_mode)
     src_mode = st.segmented_control(
@@ -655,17 +661,22 @@ def media_or_text_ingest(engine: SifraEngine, key_prefix: str = "") -> None:
             disabled=busy,
         )
         if ss.inline_error:
-            st.markdown(f'<div class="note"><span>⚠️</span><div>{ui.esc(ss.inline_error)}</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="note">{ui.icon("alert", 13)}<div>{ui.esc(ss.inline_error)}</div></div>',
+                        unsafe_allow_html=True)
         if not engine.generation_configured:
             key_name = "OPENROUTER_API_KEY" if engine.llm_provider == "openrouter" else "GEMINI_API_KEY"
-            st.markdown(f'<div class="note info">🔑 Add <code>{key_name}</code> to <code>.streamlit/secrets.toml</code> '
-                        '(or the environment) to enable preparation.</div>', unsafe_allow_html=True)
-        if st.button("✨ Prepare from text", type="primary", width="stretch",
+            st.markdown(f'<div class="note info">{ui.icon("info", 13)}<div>Add <code>{key_name}</code> to '
+                        '<code>.streamlit/secrets.toml</code> (or the environment) to enable preparation.</div></div>',
+                        unsafe_allow_html=True)
+        if st.button(":material/auto_awesome: Prepare from text", type="primary", width="stretch",
                      key=f"{key_prefix}prepare_text", disabled=busy):
             if apply_text_source(text_val, title_val):
                 st.rerun()
         return
 
+    st.markdown('<div class="ftypes">' + "".join(
+        f'<span class="ftype">{e.lstrip(".").upper()}</span>' for e in MEDIA_EXTENSIONS) + "</div>",
+        unsafe_allow_html=True)
     st.file_uploader(
         "Lecture recording", type=[e.lstrip(".") for e in MEDIA_EXTENSIONS],
         label_visibility="collapsed", disabled=busy, key=f"{key_prefix}uploader_{ss.uploader_nonce}",
@@ -674,7 +685,8 @@ def media_or_text_ingest(engine: SifraEngine, key_prefix: str = "") -> None:
         if ss.get(f"{key_prefix}uploader_{ss.uploader_nonce}") is not None else None,
     )
     if ss.inline_error:
-        st.markdown(f'<div class="note"><span>⚠️</span><div>{ui.esc(ss.inline_error)}</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="note">{ui.icon("alert", 13)}<div>{ui.esc(ss.inline_error)}</div></div>',
+                    unsafe_allow_html=True)
     if not engine.transcription_configured or not engine.generation_configured:
         missing = []
         if not engine.transcription_configured:
@@ -682,25 +694,26 @@ def media_or_text_ingest(engine: SifraEngine, key_prefix: str = "") -> None:
         if not engine.generation_configured:
             missing.append("<code>OPENROUTER_API_KEY</code>" if engine.llm_provider == "openrouter" else "<code>GEMINI_API_KEY</code>")
         st.markdown(
-            f'<div class="note info">🔑 Sifra One is not connected yet. Add {" and ".join(dict.fromkeys(missing))} to '
-            '<code>.streamlit/secrets.toml</code> (or the environment) to enable preparation.</div>',
+            f'<div class="note info">{ui.icon("info", 13)}<div>Sifra One is not connected yet. Add {" and ".join(dict.fromkeys(missing))} to '
+            '<code>.streamlit/secrets.toml</code> (or the environment) to enable preparation.</div></div>',
             unsafe_allow_html=True,
         )
     if ss.file_path:
         if ss.is_video and ss.video_name:
             st.markdown(
-                f'<div class="note ok"><span>🎬</span><div><b>Video audio extracted</b> · '
+                f'<div class="note ok">{ui.icon("film", 13)}<div><b>Video audio extracted</b> · '
                 f'{ui.esc(ss.video_name)} converted to speech audio via FFmpeg.</div></div>',
                 unsafe_allow_html=True,
             )
         audio_panel()
     if ss.stage == "ready":
-        st.markdown('<div class="note ok"><span>✅</span><div><b>Learning material prepared</b>' +
+        st.markdown(f'<div class="note ok">{ui.icon("check-circle", 13)}<div><b>Learning material prepared</b>' +
                     (' · restored from your saved draft' if ss.from_cache else '') +
                     '<br>Continue with review in the workspace.</div></div>', unsafe_allow_html=True)
     else:
-        label = ("✨ Preparing the learning material…" if busy else
-                 ("↻ Try preparing again" if ss.stage == "error" else "✨ Prepare learning material"))
+        label = (":material/hourglass_top: Preparing the learning material…" if busy else
+                 (":material/refresh: Try preparing again" if ss.stage == "error"
+                  else ":material/auto_awesome: Prepare learning material"))
         st.button(label, type="primary", width="stretch", key=f"{key_prefix}prepare",
                   disabled=(not ss.file_path) or busy, on_click=begin_processing)
 
@@ -708,19 +721,21 @@ def media_or_text_ingest(engine: SifraEngine, key_prefix: str = "") -> None:
 def ingest_panel(engine: SifraEngine) -> tuple:
     ss = st.session_state
     with st.container(key="ingest"):
-        st.markdown(ui.h(f"""<div style="padding:.6rem .5rem 0">
-          <div style="display:flex;justify-content:space-between"><span class="eyebrow">01 / Source recording</span>
-          {'<span class="chip ok">File ready</span>' if ss.file_path else ''}</div>
+        st.markdown(ui.h(f"""<div style="padding:.15rem .15rem 0">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+          <span class="eyebrow">01 / Source recording</span>
+          {'<span class="chip ok">' + ui.icon("check", 11) + ' File ready</span>' if ss.file_path else ''}</div>
           <div class="h-card">Bring in a lecture.</div>
-          <p class="p-muted">Upload audio or video (FFmpeg extracts the audio track), or switch to text input. Sifra One will prepare the first draft for your review.</p></div>"""),
+          <p class="p-muted">Upload audio or video — FFmpeg extracts the video audio track — or switch to text. Sifra One prepares the first draft for your review.</p></div>"""),
                     unsafe_allow_html=True)
         media_or_text_ingest(engine, key_prefix="")
-        st.markdown('<div class="tiny" style="text-align:center;margin:.3rem 0 .5rem">Four review-ready views. '
+        st.markdown('<div class="tiny" style="text-align:center;margin:.3rem 0 .4rem">Four review-ready views. '
                     'No changes are published automatically.</div>', unsafe_allow_html=True)
     with st.container(key="pipeline"):
         pl_slot = st.empty()
         pl_slot.markdown(ui.pipeline(ss.stage, ss.approved, ss.failed_phase), unsafe_allow_html=True)
-    st.markdown(ui.persona(), unsafe_allow_html=True)
+    with st.popover(":material/info: Sifra One's approach", width="stretch"):
+        st.markdown(ui.approach(), unsafe_allow_html=True)
     return (pl_slot,)
 
 
@@ -729,7 +744,7 @@ def render_preview(tab: str) -> None:
     text = ss.docs[tab]
     with st.container(key="docview"):
         if tab == "transcript":
-            q = st.text_input("Find in transcript", key="tq", placeholder="🔎  Find in transcript…",
+            q = st.text_input("Find in transcript", key="tq", placeholder="Search the transcript…",
                               label_visibility="collapsed")
             body, n = highlight_html(transcript_paragraphs(text), q.strip())
             if q.strip():
@@ -749,55 +764,73 @@ def render_editor(tab: str) -> None:
     )
 
 
-def action_bar(engine: SifraEngine) -> None:
+def workspace_toolbar(engine: SifraEngine, ready: bool, pending: list[str]) -> None:
+    """Unified document toolbar: view tabs, mode toggle, and compact actions."""
     ss = st.session_state
-    ready = ss.stage == "ready"
     tab = ss.active_tab
-    editable_tab = tab in TABS
-    pending = unsaved_tabs()
-    st.divider()
-    c_mode, c_save, c_ref, c_hist, c_app, c_exp = st.columns([2.3, 1.25, 1.3, 1.25, 1.35, 1.2], gap="small",
-                                                              vertical_alignment="center")
-    with c_mode:
-        st.segmented_control("Mode", MODES, key="mode", label_visibility="collapsed", disabled=not ready or not editable_tab)
-    with c_save:
-        label = f"💾 Save ({len(pending)})" if pending else "✓ Saved"
-        if st.button(label, key="save", type="primary", width="stretch", disabled=not ready or not pending,
-                     help="Saves every view and updates the views that depend on what you changed."):
-            save_all(engine)
-            st.rerun()
-    with c_ref:
-        label = "🔄 Refresh"
-        if st.button(label, key="refresh", width="stretch", disabled=not ready or not editable_tab,
-                     help="Generate a fresh version of this view. You can undo it."):
-            regenerate(engine, tab)
-            st.rerun()
-    with c_hist:
-        with st.popover("↩ History", width="stretch", disabled=not ready or not editable_tab):
-            n = len(ss.history.get(tab, []))
-            if st.button(f"Undo last change ({n})", key="undo", disabled=n == 0, width="stretch"):
-                restore(tab, "undo"); st.rerun()
-            if st.button("Reset to first draft", key="orig", disabled=tab not in ss.originals
-                         or ss.docs[tab] == ss.originals.get(tab), width="stretch"):
-                restore(tab, "original"); st.rerun()
-    with c_app:
-        st.button("✔ Approved" if ss.approved else "✔ Approve", key="approve", width="stretch",
-                  disabled=not ready or ss.approved, on_click=approve)
-    with c_exp:
-        with st.popover("⬇ Export", width="stretch", disabled=not (ready and ss.approved)):
-            # Streamlit still executes the body of a disabled popover, so gate the build explicitly.
-            if ready and ss.approved and ss.approved_at:
-                stem = file_stem(ss.topic or "learning material", datetime.fromisoformat(ss.approved_at))
-                docs_t = tuple(sorted(ss.docs.items()))
-                for fmt, label, mime, ext in (
-                    ("pdf", "📕 PDF document", "application/pdf", "pdf"),
-                    ("docx", "📘 Word document",
-                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"),
-                    ("md", "📝 Markdown", "text/markdown", "md"),
-                ):
-                    st.download_button(label, build_export(fmt, docs_t, ss.topic, ss.file_name, ss.approved_at),
-                                       file_name=f"{stem}.{ext}", mime=mime, width="stretch",
-                                       on_click="ignore", key=f"dl_{fmt}")
+    editable = tab in TABS
+
+    def tab_label(t: str) -> str:
+        mark = " •" if (t in pending or t in ss.stale) else ""
+        return f"{TAB_META[t].label}{mark}"
+
+    with st.container(key="doctoolbar"):
+        c_tabs, c_mode, c_act = st.columns([5.0, 2.9, 4.3], gap="small", vertical_alignment="center")
+        with c_tabs:
+            st.segmented_control("View", TABS, key="tab_sel", label_visibility="collapsed",
+                                 disabled=not ready, format_func=tab_label)
+        with c_mode:
+            st.segmented_control("Mode", MODES, key="mode", label_visibility="collapsed",
+                                 disabled=not ready or not editable)
+        with c_act:
+            a_save, a_ref, a_hist, a_app, a_exp = st.columns(
+                [1.35, 0.62, 0.62, 1.3, 0.62], gap="small", vertical_alignment="center")
+            with a_save:
+                save_label = ":material/save: Save" if pending or not ready else ":material/check: Saved"
+                if st.button(save_label, key="save", type="primary" if pending else "secondary",
+                             width="stretch", disabled=not ready or not pending,
+                             help="Saves every view and updates the views that depend on what you changed."):
+                    save_all(engine)
+                    st.rerun()
+            with a_ref:
+                if st.button(":material/refresh:", key="refresh", width="stretch",
+                             help="Generate a fresh version of this view. You can undo it.",
+                             disabled=not ready or not editable):
+                    regenerate(engine, tab)
+                    st.rerun()
+            with a_hist:
+                with st.popover(":material/history:", width="stretch", disabled=not ready or not editable,
+                                help="Restore an earlier draft"):
+                    n = len(ss.history.get(tab, []))
+                    if st.button(f"Undo last change ({n})", key="undo", disabled=n == 0, width="stretch"):
+                        restore(tab, "undo"); st.rerun()
+                    if st.button("Reset to first draft", key="orig", disabled=tab not in ss.originals
+                                 or ss.docs[tab] == ss.originals.get(tab), width="stretch"):
+                        restore(tab, "original"); st.rerun()
+            with a_app:
+                if ss.approved:
+                    st.button(":material/verified: Approved", key="approve_done", width="stretch", disabled=True)
+                else:
+                    st.button(":material/verified: Approve", key="approve", width="stretch",
+                              disabled=not ready, on_click=approve)
+            with a_exp:
+                with st.popover(":material/download:", width="stretch", disabled=not (ready and ss.approved),
+                                help="Export the approved document"):
+                    # Streamlit still executes the body of a disabled popover, so gate the build explicitly.
+                    if ready and ss.approved and ss.approved_at:
+                        stem = file_stem(ss.topic or "learning material",
+                                         datetime.fromisoformat(ss.approved_at))
+                        docs_t = tuple(sorted(ss.docs.items()))
+                        for fmt, label, mime, ext in (
+                            ("pdf", ":material/picture_as_pdf: PDF document", "application/pdf", "pdf"),
+                            ("docx", ":material/description: Word document",
+                             "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"),
+                            ("md", ":material/notes: Markdown", "text/markdown", "md"),
+                        ):
+                            st.download_button(label, build_export(fmt, docs_t, ss.topic, ss.file_name,
+                                                                   ss.approved_at),
+                                               file_name=f"{stem}.{ext}", mime=mime, width="stretch",
+                                               on_click="ignore", key=f"dl_{fmt}")
 
 
 def workspace_panel(engine: SifraEngine):
@@ -809,13 +842,14 @@ def workspace_panel(engine: SifraEngine):
     with st.container(key="workspace"):
         words = count_words(ss.docs[tab])
         if ss.approved:
-            chip = '<span class="chip ok">🛡 Teacher approved</span>'
+            chip = f'<span class="chip ok">{ui.icon("shield", 11)} Teacher approved</span>'
         elif busy:
-            chip = '<span class="chip warn">⏳ In preparation</span>'
+            chip = f'<span class="chip warn">{ui.icon("clock", 11)} In preparation</span>'
         elif ready and pending:
-            chip = f'<span class="chip warn">● {len(pending)} unsaved</span>'
+            chip = f'<span class="chip warn">{len(pending)} unsaved</span>'
         elif ready:
-            chip = '<span class="chip ok">✓ Saved</span>' if ss.saved_at else '<span class="chip">Draft · awaiting review</span>'
+            chip = (f'<span class="chip ok">{ui.icon("check", 11)} Saved</span>' if ss.saved_at
+                    else '<span class="chip">Draft · awaiting review</span>')
         else:
             chip = '<span class="chip">Not started</span>'
         meta = ""
@@ -824,18 +858,13 @@ def workspace_panel(engine: SifraEngine):
                     f'<span>{max(1, -(-words // 220)) if words else 0} min read</span>')
             if ss.saved_at:
                 meta += f'<i></i><span>Saved {ss.saved_at}</span>'
-        st.markdown(ui.h(f"""<div style="padding:.6rem .5rem 0;display:flex;justify-content:space-between;gap:1rem">
+        st.markdown(ui.h(f"""<div style="padding:.15rem .15rem 0;display:flex;justify-content:space-between;gap:1rem">
           <div style="min-width:0;flex:1"><div class="eyebrow">02 / Your materials</div>
           <div class="ws-title">{ui.esc(ss.topic) or 'Learning space'}</div>
           <div class="ws-meta"><span>{ui.esc(ss.file_name) or 'Awaiting a recording'}</span>{meta}</div></div>
-          <div style="padding-top:.2rem">{chip}</div></div>"""), unsafe_allow_html=True)
+          <div style="padding-top:.15rem">{chip}</div></div>"""), unsafe_allow_html=True)
 
-        def label(t: str) -> str:
-            mark = "⚠ " if t in ss.stale else ("● " if t in pending else "")
-            return f"{TAB_META[t].icon} {mark}{TAB_META[t].label}"
-
-        st.segmented_control("View", TABS, key="tab_sel", label_visibility="collapsed",
-                             disabled=not ready, format_func=label)
+        workspace_toolbar(engine, ready, pending)
 
         slot = st.empty()
         if ready:
@@ -845,7 +874,7 @@ def workspace_panel(engine: SifraEngine):
                             f'<span class="r">{words:,} words · {ss.mode}</span></div>', unsafe_allow_html=True)
                 if tab in ss.stale:
                     c1, c2 = st.columns([4, 1.3], vertical_alignment="center")
-                    c1.markdown('<div class="note"><span>⚠️</span><div><b>This view is out of date.</b> '
+                    c1.markdown(f'<div class="note">{ui.icon("alert", 13)}<div><b>This view is out of date.</b> '
                                 'You edited something it was built from, and you have also edited this view yourself, '
                                 'so Sifra One left it untouched. Refresh it when ready.</div></div>', unsafe_allow_html=True)
                     if c2.button("Update now", key="refresh_stale", width="stretch"):
@@ -866,14 +895,13 @@ def workspace_panel(engine: SifraEngine):
             pass  # filled live by run_pipeline
         else:
             slot.markdown(ui.empty_state(ss.stage != "empty", ss.error), unsafe_allow_html=True)
-        action_bar(engine)
     return slot
 
 
 def provider_settings_popover(engine: SifraEngine) -> None:
     ss = st.session_state
     active_label = "OpenRouter" if ss.llm_provider == "openrouter" else "Gemini"
-    with st.popover(f"⚙ Providers · {active_label}", width="stretch"):
+    with st.popover(f":material/tune: Providers · {active_label}", width="stretch"):
         st.markdown('<div class="eyebrow">Generation & Chat Provider</div>', unsafe_allow_html=True)
         provider = st.radio(
             "Chat & material generation provider",
@@ -902,7 +930,7 @@ def provider_settings_popover(engine: SifraEngine) -> None:
             key_ok = bool(get_openrouter_api_key())
             st.caption("Key status: " + ("Configured in secrets/env" if key_ok else "Missing OPENROUTER_API_KEY"))
             st.markdown(
-                '<div class="note info"><span>ℹ️</span><div>OpenRouter free-tier model availability, rate limits, '
+                '<div class="note info">' + ui.icon("info", 13) + '<div>OpenRouter free-tier model availability, rate limits, '
                 'and pricing can change. Confirm current terms on OpenRouter before relying on a model.</div></div>',
                 unsafe_allow_html=True,
             )
@@ -930,19 +958,19 @@ def transcription_page(engine: SifraEngine) -> None:
     pending = unsaved_tabs()
     tr_unsaved = "transcript" in pending
 
-    left, right = st.columns([38, 62], gap="medium")
+    left, right = st.columns([32, 68], gap="medium")
     with right:
         with st.container(key="tr_right"):
             if tr_unsaved:
-                chip = '<span class="chip warn">● Unsaved transcript</span>'
+                chip = f'<span class="chip warn">{len(pending)} unsaved</span>'
             elif ss.stale:
-                chip = f'<span class="chip warn">⚠ {len(ss.stale)} view(s) out of date</span>'
+                chip = f'<span class="chip warn">{len(ss.stale)} view(s) out of date</span>'
             elif tr_text:
-                chip = '<span class="chip ok">✓ Canonical transcript</span>'
+                chip = f'<span class="chip ok">{ui.icon("check", 11)} Canonical transcript</span>'
             else:
                 chip = '<span class="chip">Awaiting transcript</span>'
 
-            st.markdown(ui.h(f"""<div style="padding:.6rem .5rem 0;display:flex;justify-content:space-between;gap:1rem">
+            st.markdown(ui.h(f"""<div style="padding:.35rem .15rem 0;display:flex;justify-content:space-between;gap:1rem">
               <div style="min-width:0;flex:1"><div class="eyebrow">Canonical transcript</div>
               <div class="ws-title">{ui.esc(ss.topic) or 'Lecture transcription'}</div>
               <div class="ws-meta"><span>{ui.esc(ss.file_name) or 'No source loaded'}</span>
@@ -972,7 +1000,7 @@ def transcription_page(engine: SifraEngine) -> None:
                     stale_names = ", ".join(VIEW_META[t].short for t in TABS if t in ss.stale)
                     c1, c2 = st.columns([3.8, 1.5], vertical_alignment="center")
                     c1.markdown(
-                        f'<div class="note"><span>⚠️</span><div><b>Dependent views out of date:</b> '
+                        f'<div class="note">{ui.icon("alert", 13)}<div><b>Dependent views out of date:</b> '
                         f'{ui.esc(stale_names)}. Save to auto-refresh untouched views, or refresh manually '
                         f'(hand-edited views are preserved).</div></div>',
                         unsafe_allow_html=True,
@@ -981,13 +1009,14 @@ def transcription_page(engine: SifraEngine) -> None:
                         refresh_stale_views(engine, include_touched=False)
                         st.rerun()
             else:
-                st.markdown(
-                    '<div class="empty"><div class="card"><div class="bar"></div>'
-                    '<div style="text-align:center;margin-top:1.2rem"><div class="eyebrow">Transcription studio</div></div>'
-                    '<h2>Audio, video, or <em>direct text.</em></h2>'
-                    '<p class="lead">Upload an audio or video lecture on the left (FFmpeg extracts video audio automatically), '
-                    'or paste a transcript to populate the canonical transcript.</p>'
-                    '<div class="foot">🎙️ One canonical transcript powers all study materials</div></div></div>',
+                st.markdown(ui.h(f"""<div class="empty"><div class="empty-card">
+                  <div class="empty-head"><span class="eyebrow">Transcription studio</span>
+                  <span class="chip">{ui.icon("mic", 11)} Canonical source</span></div>
+                  <div class="empty-title">Audio, video, or direct text.</div>
+                  <p class="empty-lead">Upload an audio or video lecture on the left (FFmpeg extracts video audio
+                  automatically), or paste a transcript to populate the canonical transcript.</p>
+                  <div class="empty-foot">{ui.icon("check", 12)}
+                  One canonical transcript powers all study materials</div></div></div>"""),
                     unsafe_allow_html=True,
                 )
 
@@ -996,16 +1025,18 @@ def transcription_page(engine: SifraEngine) -> None:
             with c_m:
                 st.segmented_control("Mode", MODES, key="tr_mode", label_visibility="collapsed", disabled=not tr_text)
             with c_s:
-                s_lbl = f"💾 Save & Sync ({len(pending)})" if pending else "✓ Saved"
+                s_lbl = (f":material/save: Save & Sync ({len(pending)})" if pending
+                         else ":material/check: Saved")
                 if st.button(s_lbl, key="tr_save", type="primary", width="stretch", disabled=not pending):
                     save_all(engine)
                     st.rerun()
             with c_r:
-                if st.button("🔄 Re-transcribe", key="tr_regen", width="stretch", disabled=not (ready and ss.file_path)):
+                if st.button(":material/refresh: Re-transcribe", key="tr_regen", width="stretch",
+                             disabled=not (ready and ss.file_path)):
                     regenerate(engine, "transcript")
                     st.rerun()
             with c_h:
-                with st.popover("↩ History", width="stretch", disabled=not tr_text):
+                with st.popover(":material/history: History", width="stretch", disabled=not tr_text):
                     n = len(ss.history.get("transcript", []))
                     if st.button(f"Undo ({n})", key="tr_undo", disabled=n == 0, width="stretch"):
                         restore("transcript", "undo"); st.rerun()
@@ -1017,9 +1048,9 @@ def transcription_page(engine: SifraEngine) -> None:
         tr_ws_slot = st.empty()
     with left:
         with st.container(key="tr_left"):
-            st.markdown(ui.h("""<div style="padding:.6rem .5rem 0">
+            st.markdown(ui.h("""<div style="padding:.35rem .15rem 0">
               <div class="eyebrow">Source input</div>
-              <div class="h-card" style="font-size:24px">Audio, video, or text.</div>
+              <div class="h-card" style="font-size:19px">Audio, video, or text.</div>
               <p class="p-muted">Video files are converted to speech audio with FFmpeg before entering the transcription pipeline.</p></div>"""),
                         unsafe_allow_html=True)
             media_or_text_ingest(engine, key_prefix="tr_")
@@ -1073,8 +1104,8 @@ def _send_chat_turn(engine: SifraEngine, prompt_text: str, display_text: str | N
         ss.chat_messages.append({"role": "assistant", "content": reply})
     except Exception as exc:  # noqa: BLE001
         err = friendly_error(exc)
-        ss.chat_messages.append({"role": "assistant", "content": f"⚠️ {err}"})
-        toast(err, "⚠️")
+        ss.chat_messages.append({"role": "assistant", "content": f"**Error:** {err}"})
+        toast(err, ":material/error:")
 
 
 # ============================================================== custom commands
@@ -1119,14 +1150,14 @@ def run_custom_command(engine: SifraEngine, instruction: str, title: str = "",
     ss = st.session_state
     instruction = (instruction or "").strip()
     if not instruction:
-        toast("Write an instruction for the custom command first.", "✏️")
+        toast("Write an instruction for the custom command first.", ":material/edit:")
         return False
     if not (ss.docs.get("transcript", "").strip() or ss.docs.get("notes", "").strip()):
-        toast("Load a lecture or article first — custom commands need source material.", "⚠️")
+        toast("Load a lecture or article first — custom commands need source material.", ":material/error:")
         return False
     if not engine.generation_configured:
         key_name = "OPENROUTER_API_KEY" if engine.llm_provider == "openrouter" else "GEMINI_API_KEY"
-        toast(f"Add {key_name} in secrets or environment before running custom commands.", "🔑")
+        toast(f"Add {key_name} in secrets or environment before running custom commands.", ":material/key:")
         return False
     scope = scope or ss.get("custom_scope", CUSTOM_SCOPES[0])
     context = build_custom_context(scope)
@@ -1137,7 +1168,7 @@ def run_custom_command(engine: SifraEngine, instruction: str, title: str = "",
                 context,
             )
     except Exception as exc:  # noqa: BLE001 - surfaced as a friendly message
-        toast(friendly_error(exc), "⚠️")
+        toast(friendly_error(exc), ":material/error:")
         return False
     now = datetime.now()
     art_title = (title or "").strip() or instruction.splitlines()[0][:70].strip() or "Custom artefact"
@@ -1151,7 +1182,7 @@ def run_custom_command(engine: SifraEngine, instruction: str, title: str = "",
         "updated_at": "",
     })
     _persist_artifacts()
-    toast(f"Saved “{art_title}” as a separate editable artefact.", "✨")
+    toast(f"Saved “{art_title}” as a separate editable artefact.", ":material/auto_awesome:")
     return True
 
 
@@ -1162,24 +1193,25 @@ def custom_page(engine: SifraEngine) -> None:
             ss.pop(key, None)
 
     has_context = bool(ss.docs.get("transcript", "").strip() or ss.docs.get("notes", "").strip())
-    left, right = st.columns([38, 62], gap="medium")
+    left, right = st.columns([32, 68], gap="medium")
 
     with left:
         with st.container(key="custom_left"):
-            st.markdown(ui.h("""<div style="padding:.5rem .4rem 0">
+            st.markdown(ui.h("""<div style="padding:.35rem .15rem 0">
               <div class="eyebrow">Open-ended instruction</div>
               <div class="h-card">Ask for anything.</div>
               <p class="p-muted">Run an open-ended command against the article. Every result becomes its
               own editable artefact — separate from Notes, Summary, Flashcards and Quizzes.</p></div>"""),
                         unsafe_allow_html=True)
             if not has_context:
-                st.markdown('<div class="note info">📄 Load or prepare an article first. Custom commands '
-                            'use the canonical transcript and study materials as their source.</div>',
+                st.markdown('<div class="note info">' + ui.icon("info", 13) +
+                            '<div>Load or prepare an article first. Custom commands '
+                            'use the canonical transcript and study materials as their source.</div></div>',
                             unsafe_allow_html=True)
             elif not engine.generation_configured:
                 key_name = "OPENROUTER_API_KEY" if engine.llm_provider == "openrouter" else "GEMINI_API_KEY"
-                st.markdown(f'<div class="note info">🔑 Add <code>{key_name}</code> in secrets or environment '
-                            'to run custom commands.</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="note info">{ui.icon("info", 13)}<div>Add <code>{key_name}</code> in secrets or environment '
+                            'to run custom commands.</div></div>', unsafe_allow_html=True)
 
             st.markdown('<div class="eyebrow" style="margin:.4rem 0 .45rem">Test commands · one click</div>',
                         unsafe_allow_html=True)
@@ -1204,7 +1236,7 @@ def custom_page(engine: SifraEngine) -> None:
                                      "Give it an engaging opening, capture the central argument, and end "
                                      "with a thought-provoking question…")
             st.selectbox("Source material", CUSTOM_SCOPES, key="custom_scope")
-            if st.button("✨ Generate artefact", key="custom_run", type="primary", width="stretch",
+            if st.button(":material/auto_awesome: Generate artefact", key="custom_run", type="primary", width="stretch",
                          disabled=not (has_context and engine.generation_configured)):
                 if run_custom_command(engine,
                                       ss.get("custom_instruction_input", ""),
@@ -1216,43 +1248,44 @@ def custom_page(engine: SifraEngine) -> None:
         with st.container(key="custom_main"):
             c_hdr, c_all = st.columns([4, 1.3], vertical_alignment="center")
             with c_hdr:
-                st.markdown(ui.h(f"""<div style="padding:.5rem .4rem 0">
+                st.markdown(ui.h(f"""<div style="padding:.3rem .1rem 0">
                   <div class="eyebrow">Editable artefact library</div>
-                  <div class="ws-title" style="font-size:28px">{len(ss.artifacts)} saved artefact{'s' if len(ss.artifacts) != 1 else ''}</div></div>"""),
+                  <div class="ws-title" style="font-size:23px">{len(ss.artifacts)} saved artefact{'s' if len(ss.artifacts) != 1 else ''}</div></div>"""),
                             unsafe_allow_html=True)
             with c_all:
                 if ss.artifacts:
-                    st.download_button("⬇ All (.md)", artifacts_markdown().encode("utf-8"),
+                    st.download_button(":material/download: All (.md)", artifacts_markdown().encode("utf-8"),
                                        file_name=f"{file_stem(ss.topic or 'custom-artefacts', datetime.now())}.md",
                                        mime="text/markdown", width="stretch", on_click="ignore",
                                        key="dl_all_artifacts")
 
             if not ss.artifacts:
-                st.markdown(
-                    '<div class="empty"><div class="card"><div class="bar"></div>'
-                    '<div style="text-align:center;margin-top:1.2rem"><div class="eyebrow">No artefacts yet</div></div>'
-                    '<h2>A library of <em>your own making.</em></h2>'
-                    '<p class="lead">Choose a test command on the left or write your own instruction. '
-                    'Each response is preserved here as a separate, editable artefact.</p>'
-                    '<div class="foot">✨ Notes, captions, analyses, translations and more</div></div></div>',
+                st.markdown(ui.h(f"""<div class="empty"><div class="empty-card">
+                  <div class="empty-head"><span class="eyebrow">No artefacts yet</span>
+                  <span class="chip">Your library</span></div>
+                  <div class="empty-title">A library of your own making.</div>
+                  <p class="empty-lead">Choose a test command on the left or write your own instruction.
+                  Each response is preserved here as a separate, editable artefact.</p>
+                  <div class="empty-foot">{ui.icon("sparkles", 12)}
+                  Captions, analyses, translations and more</div></div></div>"""),
                     unsafe_allow_html=True,
                 )
 
             for art in list(ss.artifacts):
                 aid = art["id"]
-                with st.container(border=True):
+                with st.container(border=True, key=f"art_{aid}"):
                     c_title, c_del = st.columns([6, 0.7], vertical_alignment="center")
                     with c_title:
                         st.text_input("Artefact title", value=art.get("title", ""),
                                       key=f"artifact_title_{aid}", label_visibility="collapsed")
                     with c_del:
-                        if st.button("🗑", key=f"delete_art_{aid}", help="Delete this artefact",
+                        if st.button(":material/delete:", key=f"delete_art_{aid}", help="Delete this artefact",
                                      width="stretch"):
                             ss.artifacts = [a for a in ss.artifacts if a["id"] != aid]
                             for prefix in ("artifact_title_", "artifact_edit_", "save_art_", "dl_art_"):
                                 ss.pop(f"{prefix}{aid}", None)
                             _persist_artifacts()
-                            toast("Artefact deleted.", "🗑")
+                            toast("Artefact deleted.", ":material/delete:")
                             st.rerun()
                     words = count_words(art.get("content", ""))
                     stamp = art.get("updated_at") or art.get("created_at", "")
@@ -1269,15 +1302,15 @@ def custom_page(engine: SifraEngine) -> None:
                                      key=f"artifact_edit_{aid}", label_visibility="collapsed")
                     c_save, c_dl, _ = st.columns([1.2, 1.2, 2])
                     with c_save:
-                        if st.button("💾 Save", key=f"save_art_{aid}", width="stretch"):
+                        if st.button(":material/save: Save", key=f"save_art_{aid}", width="stretch"):
                             art["content"] = ss.get(f"artifact_edit_{aid}", art.get("content", ""))
                             art["title"] = ss.get(f"artifact_title_{aid}", art.get("title", ""))
                             art["updated_at"] = datetime.now().isoformat(timespec="seconds")
                             _persist_artifacts()
-                            toast("Artefact saved.", "💾")
+                            toast("Artefact saved.", ":material/save:")
                             st.rerun()
                     with c_dl:
-                        st.download_button("⬇ .md", art.get("content", "").encode("utf-8"),
+                        st.download_button(":material/download: .md", art.get("content", "").encode("utf-8"),
                                            file_name=f"{file_stem(art.get('title') or 'artefact', datetime.now())}.md",
                                            mime="text/markdown", width="stretch", on_click="ignore",
                                            key=f"dl_art_{aid}")
@@ -1288,22 +1321,23 @@ def custom_page(engine: SifraEngine) -> None:
 def chat_page(engine: SifraEngine) -> None:
     ss = st.session_state
     has_context = any(ss.docs.get(v, "").strip() for v in ALL_VIEWS)
-    left, right = st.columns([34, 66], gap="medium")
+    left, right = st.columns([30, 70], gap="medium")
 
     with left:
         with st.container(key="chat_ctx"):
-            st.markdown(ui.h("""<div style="padding:.5rem .4rem 0">
+            st.markdown(ui.h("""<div style="padding:.3rem .1rem 0">
               <div class="eyebrow">Context loaded</div>
-              <div class="h-card" style="font-size:23px">Lecture companion.</div>
+              <div class="h-card" style="font-size:19px">Lecture companion.</div>
               <p class="p-muted">Chat uses your canonical transcript and current study materials. Seven commands are ready below.</p></div>"""),
                         unsafe_allow_html=True)
             rows_html = []
             for v in ALL_VIEWS:
                 w = count_words(ss.docs.get(v, ""))
-                badge = "⚠ stale" if v in ss.stale else ("✓ ready" if w else "empty")
-                rows_html.append(f'<div class="ctx-row"><span>{VIEW_META[v].icon} {VIEW_META[v].short}</span>'
+                badge = "stale" if v in ss.stale else ("ready" if w else "empty")
+                rows_html.append(f'<div class="ctx-row"><span class="nm">{ui.icon(VIEW_META[v].icon, 12)} '
+                                 f'{VIEW_META[v].short}</span>'
                                  f'<span class="tiny">{w:,} words · {badge}</span></div>')
-            st.markdown(f'<div style="border:1px solid var(--line);border-radius:10px;background:#fdfcf9;margin-bottom:.75rem">{"".join(rows_html)}</div>',
+            st.markdown(f'<div style="border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:.75rem">{"".join(rows_html)}</div>',
                         unsafe_allow_html=True)
 
             st.markdown('<div class="eyebrow" style="margin:.4rem 0 .45rem">Seven quick commands</div>', unsafe_allow_html=True)
@@ -1322,9 +1356,9 @@ def chat_page(engine: SifraEngine) -> None:
         with st.container(key="chat_main"):
             c_hdr, c_clr = st.columns([4, 1], vertical_alignment="center")
             with c_hdr:
-                st.markdown(ui.h(f"""<div style="padding:.5rem .4rem 0">
+                st.markdown(ui.h(f"""<div style="padding:.3rem .1rem 0">
                   <div class="eyebrow">AI Chat · {'OpenRouter' if engine.llm_provider == 'openrouter' else 'Gemini'}</div>
-                  <div class="ws-title" style="font-size:26px">{ui.esc(ss.topic) or 'Ask about this lecture'}</div></div>"""),
+                  <div class="ws-title" style="font-size:22px">{ui.esc(ss.topic) or 'Ask about this lecture'}</div></div>"""),
                             unsafe_allow_html=True)
             with c_clr:
                 if st.button("Clear chat", key="clear_chat", width="stretch", disabled=not ss.chat_messages):
@@ -1333,36 +1367,40 @@ def chat_page(engine: SifraEngine) -> None:
 
             if not engine.generation_configured:
                 key_name = "OPENROUTER_API_KEY" if engine.llm_provider == "openrouter" else "GEMINI_API_KEY"
-                st.markdown(f'<div class="note info">🔑 Add <code>{key_name}</code> in secrets or environment to chat.</div>',
+                st.markdown(f'<div class="note info">{ui.icon("info", 13)}<div>Add <code>{key_name}</code> in secrets or environment to chat.</div></div>',
                             unsafe_allow_html=True)
             if not has_context:
-                st.markdown(
-                    '<div class="empty"><div class="card"><div class="bar"></div>'
-                    '<h2>No lecture <em>loaded yet.</em></h2>'
-                    '<p class="lead">Upload an audio/video file or paste text in <b>Transcription</b> or <b>Workspace</b> first, '
-                    'then return here to chat with full lecture context.</p></div></div>',
+                st.markdown(ui.h(f"""<div class="empty"><div class="empty-card">
+                  <div class="empty-head"><span class="eyebrow">No source loaded</span>
+                  <span class="chip">AI chat</span></div>
+                  <div class="empty-title">Chat with the lecture.</div>
+                  <p class="empty-lead">Upload an audio/video file or paste text in <b>Transcription</b> or
+                  <b>Workspace</b> first, then return here for answers grounded in the lecture.</p>
+                  <div class="empty-foot">{ui.icon("arrow-right", 12)} One canonical source, seven commands</div>
+                  </div></div>"""),
                     unsafe_allow_html=True,
                 )
             else:
                 if not ss.chat_messages:
                     st.markdown(
-                        '<div class="note ok"><span>💬</span><div><b>Context ready.</b> '
+                        '<div class="note ok">' + ui.icon("message", 13) + '<div><b>Context ready.</b> '
                         'Type a question below or use any of the seven commands: '
                         '<code>/summarize</code>, <code>/explain</code>, <code>/quiz</code>, '
                         '<code>/flashcards</code>, <code>/lesson-plan</code>, <code>/simplify</code>, <code>/gaps</code>.</div></div>',
                         unsafe_allow_html=True,
                     )
                 for idx, msg in enumerate(ss.chat_messages):
-                    with st.chat_message(msg["role"]):
+                    avatar = ":material/person:" if msg["role"] == "user" else ":material/auto_awesome:"
+                    with st.chat_message(msg["role"], avatar=avatar):
                         st.markdown(msg["content"])
-                        if msg["role"] == "assistant" and not msg["content"].startswith("⚠️"):
-                            if st.button("➕ Append to Notes", key=f"append_note_{idx}"):
+                        if msg["role"] == "assistant" and not msg["content"].startswith("**Error:**"):
+                            if st.button(":material/add: Append to Notes", key=f"append_note_{idx}"):
                                 existing = ss.docs["notes"].rstrip()
                                 ss.docs["notes"] = (existing + "\n\n" + msg["content"]).strip()
                                 ss.touched.add("notes")
                                 ss.nonce["notes"] += 1
                                 ss.approved, ss.approved_at = False, None
-                                toast("Appended to Notes (save in Workspace to keep & sync).", "📝")
+                                toast("Appended to Notes (save in Workspace to keep & sync).", ":material/notes:")
                                 st.rerun()
 
             user_prompt = st.chat_input(
@@ -1377,6 +1415,23 @@ def chat_page(engine: SifraEngine) -> None:
 
 
 # ============================================================== main
+def render_sidebar(engine: SifraEngine) -> None:
+    ss = st.session_state
+    with st.sidebar:
+        st.markdown(ui.sidebar_brand(__version__), unsafe_allow_html=True)
+        st.markdown('<div class="nav-label">Workspace</div>', unsafe_allow_html=True)
+        for page, label, icon_name in NAV_ITEMS:
+            active = ss.page_nav == page
+            if st.button(f"{icon_name}  {label}", key=f"nav_{page}", width="stretch",
+                         type="primary" if active else "tertiary"):
+                ss.page_nav = page
+                ss.page = page
+                st.rerun()
+        st.markdown('<div class="nav-label">Configuration</div>', unsafe_allow_html=True)
+        provider_settings_popover(engine)
+        st.markdown(ui.sidebar_footer(__version__), unsafe_allow_html=True)
+
+
 def status_for(ss) -> tuple[str, str]:
     if ss.stage in ("verifying", "transcribing", "composing"):
         return "Preparing material", "working"
@@ -1409,19 +1464,7 @@ def main() -> None:
         hdr_slot.markdown(ui.header(label, tone, date_label, section_titles.get(ss.page, "Lecture workspace")),
                           unsafe_allow_html=True)
 
-    with st.container(key="navrow"):
-        c_nav, c_prov = st.columns([3.8, 1.4], vertical_alignment="center")
-        with c_nav:
-            st.segmented_control(
-                "Page",
-                list(PAGES),
-                key="page_nav",
-                format_func=lambda p: PAGE_LABELS[p],
-                label_visibility="collapsed",
-            )
-        with c_prov:
-            provider_settings_popover(engine)
-
+    render_sidebar(engine)
     ss.page = ss.page_nav if ss.get("page_nav") in PAGES else "workspace"
 
     if ss.page == "transcription":
@@ -1431,7 +1474,7 @@ def main() -> None:
     elif ss.page == "custom":
         custom_page(engine)
     else:
-        left, right = st.columns([40, 60], gap="medium")
+        left, right = st.columns([32, 68], gap="medium")
         # Right column first: its placeholder must exist while the left column runs the long pipeline.
         with right:
             ws_slot = workspace_panel(engine)
@@ -1441,7 +1484,6 @@ def main() -> None:
         if ss.stage == "verifying":
             run_pipeline(engine, pl_slot, ws_slot, hdr_slot, date_label)
 
-    st.markdown(ui.footer(__version__), unsafe_allow_html=True)
     flush_toasts()
 
 

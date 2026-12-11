@@ -77,7 +77,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
     {
         "id": "linkedin",
         "label": "LinkedIn caption",
-        "icon": "💼",
+        "icon": ":material/work:",
         "title": "LinkedIn captioning post",
         "prompt": (
             "Create a fresh LinkedIn captioning post based on this article. Give it an engaging "
@@ -88,7 +88,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
     {
         "id": "weak-arguments",
         "label": "Find weak arguments",
-        "icon": "🧩",
+        "icon": ":material/extension:",
         "title": "Weak arguments",
         "prompt": (
             "Identify the weak or inadequately supported arguments in this article. Explain why "
@@ -98,7 +98,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
     {
         "id": "assumptions",
         "label": "Identify assumptions",
-        "icon": "🔎",
+        "icon": ":material/search:",
         "title": "Underlying assumptions",
         "prompt": (
             "Identify the underlying assumptions made by the author. Distinguish explicit "
@@ -108,7 +108,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
     {
         "id": "counterarguments",
         "label": "Opposing views",
-        "icon": "⚖️",
+        "icon": ":material/balance:",
         "title": "Opposing viewpoints",
         "prompt": (
             "Present three credible counterarguments or alternative perspectives to the author's "
@@ -118,7 +118,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
     {
         "id": "simplify",
         "label": "Simplify language",
-        "icon": "✨",
+        "icon": ":material/auto_awesome:",
         "title": "Simplified explanation",
         "prompt": (
             "Explain the article in simpler language without losing its key ideas, nuances, or "
@@ -128,7 +128,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
     {
         "id": "critical-analysis",
         "label": "Critical analysis",
-        "icon": "🧠",
+        "icon": ":material/psychology:",
         "title": "Critical analysis",
         "prompt": (
             "Critically analyze the article. Identify its central thesis, supporting evidence, "
@@ -138,7 +138,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
     {
         "id": "translate-hindi",
         "label": "Translate to Hindi",
-        "icon": "🌐",
+        "icon": ":material/language:",
         "title": "Hindi translation of notes",
         "prompt": (
             "Convert the generated notes into Hindi, retaining important technical terms and "
@@ -148,7 +148,7 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
     {
         "id": "discussion-questions",
         "label": "Discussion questions",
-        "icon": "💬",
+        "icon": ":material/forum:",
         "title": "Classroom discussion questions",
         "prompt": (
             "Create five thought-provoking classroom discussion questions based on this article. "
@@ -170,49 +170,49 @@ CHAT_COMMANDS: tuple[dict[str, str], ...] = (
     {
         "cmd": "/summarize",
         "label": "Summarize",
-        "icon": "📝",
+        "icon": ":material/notes:",
         "description": "Concise key takeaways",
         "prompt": "Provide a concise, structured summary of the key takeaways and main objectives from the lecture.",
     },
     {
         "cmd": "/explain",
         "label": "Explain",
-        "icon": "💡",
+        "icon": ":material/lightbulb:",
         "description": "Clarify core concepts",
         "prompt": "Explain the core concepts in this lecture clearly, using examples and analogies grounded in the transcript.",
     },
     {
         "cmd": "/quiz",
         "label": "Quiz",
-        "icon": "💬",
+        "icon": ":material/forum:",
         "description": "Extra practice questions",
         "prompt": "Create 5 classroom review questions based strictly on the lecture, with a brief answer key at the end.",
     },
     {
         "cmd": "/flashcards",
         "label": "Flashcards",
-        "icon": "💳",
+        "icon": ":material/credit_card:",
         "description": "Active-recall pairs",
         "prompt": "Generate 6 concise Front/Back active-recall flashcards covering the most important concepts in the lecture.",
     },
     {
         "cmd": "/lesson-plan",
         "label": "Lesson plan",
-        "icon": "🗂️",
+        "icon": ":material/folder_open:",
         "description": "Classroom teaching outline",
         "prompt": "Draft a practical 45-minute classroom lesson plan based on this lecture, including learning objectives, pacing, and a check-for-understanding activity.",
     },
     {
         "cmd": "/simplify",
         "label": "Simplify",
-        "icon": "✨",
+        "icon": ":material/auto_awesome:",
         "description": "Accessible student level",
         "prompt": "Rewrite the main ideas of this lecture in simpler, accessible language for students encountering the topic for the first time.",
     },
     {
         "cmd": "/gaps",
         "label": "Find gaps",
-        "icon": "🔍",
+        "icon": ":material/search:",
         "description": "Flag unclear passages",
         "prompt": "Review the transcript and materials for [unclear] passages, ambiguities, or gaps that the teacher should clarify in class.",
     },

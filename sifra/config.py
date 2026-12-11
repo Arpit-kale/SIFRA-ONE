@@ -45,19 +45,19 @@ class TabMeta:
 
 TAB_META: dict[str, TabMeta] = {
     "notes": TabMeta(
-        "Notes", "Notes", "Organised for study and revision", "🗂️",
+        "Notes", "Notes", "Organised for study and revision", "file-text",
         "Structured Lecture Notes", "Organised for study",
     ),
     "summary": TabMeta(
-        "Summary", "Summary", "The central ideas at a glance", "📝",
+        "Summary", "Summary", "The central ideas at a glance", "align-left",
         "Lecture Summary", "The central ideas",
     ),
     "flashcards": TabMeta(
-        "Flashcards", "Flashcards", "Key concepts for active recall", "💳",
+        "Flashcards", "Flashcards", "Key concepts for active recall", "layers",
         "Lecture Flashcards", "Key concepts for recall",
     ),
     "quizzes": TabMeta(
-        "Quizzes", "Quizzes", "Questions for classroom review", "💬",
+        "Quizzes", "Quizzes", "Questions for classroom review", "list-checks",
         "Lecture Quizzes", "Questions for review",
     ),
 }
