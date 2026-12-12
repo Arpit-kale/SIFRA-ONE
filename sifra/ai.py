@@ -5,6 +5,7 @@ Everything here is Streamlit-free so it can run inside worker threads.
 from __future__ import annotations
 
 import glob
+import json
 import os
 import random
 import shutil
@@ -13,7 +14,7 @@ import tempfile
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Callable, Sequence
+from typing import Callable, Iterator, Sequence
 
 import requests
 from google import genai
@@ -32,10 +33,10 @@ from .prompts import (
     TRANSCRIPT_PROMPT,
 )
 
-MAX_PARALLEL_PARTS = 4
+MAX_PARALLEL_PARTS = 6
 SEGMENT_SECONDS = 900           # ~15 min per part for more even parallel work
 SMALL_FILE_BYTES = 24 * 1024 * 1024
-POLL_INTERVAL_S = 0.8
+POLL_INTERVAL_S = 0.5
 RETRIES_PER_MODEL = 2
 
 
@@ -357,6 +358,148 @@ class SifraEngine:
 
         return self._with_key(_op)
 
+    # ------------------------------------------------------------------ conversational streaming
+    def stream_chat(self, messages: list[dict[str, str]], context: str) -> Iterator[str]:
+        """Yield the assistant reply token-by-token for a ChatGPT-like chat experience.
+
+        Tests and the mock runner replace ``chat`` on the class; in that case we stream the
+        patched chat result in one piece so the existing deterministic harness still works.
+        """
+        if type(self).chat is not _CHAT_ORIGINAL:
+            yield self.chat(messages, context)
+            return
+
+        system_prompt = f"{CHAT_SYSTEM_PROMPT}\n\n{context}" if context else CHAT_SYSTEM_PROMPT
+        if self.llm_provider == "openrouter":
+            yield from self._stream_openrouter(messages, system_prompt, MAX_TOKENS["chat"], temperature=0.3)
+            return
+
+        formatted = [
+            types.Content(role="model" if m.get("role") == "assistant" else "user",
+                          parts=[types.Part.from_text(text=m.get("content", ""))])
+            for m in messages
+        ]
+        if not self.keys:
+            raise SifraError("NOT_CONFIGURED", FRIENDLY["NOT_CONFIGURED"])
+
+        last: BaseException | None = None
+        for key in self.keys:
+            client = self._client(key, 900_000)
+            for model in self.models:
+                for attempt in range(RETRIES_PER_MODEL):
+                    try:
+                        stream = client.models.generate_content_stream(
+                            model=model,
+                            contents=formatted,
+                            config=types.GenerateContentConfig(
+                                system_instruction=system_prompt,
+                                temperature=0.3,
+                                max_output_tokens=MAX_TOKENS["chat"],
+                            ),
+                        )
+                        produced = False
+                        for chunk in stream:
+                            text = getattr(chunk, "text", "") or ""
+                            if text:
+                                produced = True
+                                yield text
+                        if produced:
+                            return
+                        last = SifraError("EMPTY_RESPONSE", FRIENDLY["EMPTY_RESPONSE"])
+                        break
+                    except Exception as exc:  # noqa: BLE001 - surfaced after all fallbacks
+                        last = exc
+                        msg = str(exc).lower()
+                        transient = any(
+                            t in msg for t in ("429", "500", "502", "503", "504", "unavailable",
+                                               "overloaded", "deadline", "timeout", "reset")
+                        )
+                        if not transient:
+                            break
+                        time.sleep(min(8.0, (2 ** attempt) + random.random()))
+        assert last is not None
+        raise last
+
+    def _stream_openrouter(
+        self,
+        messages: list[dict[str, str]],
+        system_prompt: str,
+        max_tokens: int,
+        temperature: float = 0.3,
+    ) -> Iterator[str]:
+        if not self.openrouter_api_key:
+            raise SifraError(
+                "NOT_CONFIGURED",
+                "OpenRouter is selected, but OPENROUTER_API_KEY is not set in secrets or environment.",
+            )
+        headers = {
+            "Authorization": f"Bearer {self.openrouter_api_key}",
+            "Content-Type": "application/json",
+            "X-Title": "Sifra One",
+        }
+        payload_messages = [{"role": "system", "content": system_prompt}, *messages]
+        last: BaseException | None = None
+        for model in self.openrouter_models:
+            for attempt in range(RETRIES_PER_MODEL):
+                try:
+                    resp = requests.post(
+                        "https://openrouter.ai/api/v1/chat/completions",
+                        headers=headers,
+                        json={
+                            "model": model,
+                            "messages": payload_messages,
+                            "temperature": temperature,
+                            "max_tokens": max_tokens,
+                            "stream": True,
+                        },
+                        timeout=120,
+                        stream=True,
+                    )
+                    if resp.status_code in (429, 500, 502, 503, 504):
+                        last = SifraError("TRANSIENT", f"OpenRouter returned HTTP {resp.status_code} for {model}.")
+                        time.sleep(min(8.0, (2 ** attempt) + random.random()))
+                        continue
+                    if resp.status_code in (401, 403):
+                        raise SifraError("NOT_CONFIGURED", "OpenRouter rejected OPENROUTER_API_KEY. Check your key and try again.")
+                    if resp.status_code == 402:
+                        raise SifraError("QUOTA", "OpenRouter returned payment/credit required for this model. Choose a free or funded model.")
+                    resp.raise_for_status()
+                    produced = False
+                    for line in resp.iter_lines(decode_unicode=True):
+                        if not line:
+                            continue
+                        if line.startswith("data:"):
+                            data = line[5:].strip()
+                            if data == "[DONE]":
+                                break
+                            try:
+                                obj = json.loads(data)
+                            except json.JSONDecodeError:
+                                continue
+                            delta = ((obj.get("choices") or [{}])[0].get("delta") or {})
+                            text = delta.get("content") or ""
+                            if text:
+                                produced = True
+                                yield text
+                    if produced:
+                        return
+                    last = SifraError("EMPTY_RESPONSE", FRIENDLY["EMPTY_RESPONSE"])
+                    break
+                except SifraError as exc:
+                    if exc.code in {"NOT_CONFIGURED", "QUOTA"}:
+                        raise
+                    last = exc
+                    break
+                except Exception as exc:
+                    last = exc
+                    msg = str(exc).lower()
+                    if any(t in msg for t in ("timeout", "connection", "reset")):
+                        time.sleep(min(8.0, (2 ** attempt) + random.random()))
+                        continue
+                    break
+        assert last is not None
+        raise last
+
     def generate_sections(
         self,
         jobs: dict[str, tuple[str, str | None]],
@@ -390,6 +533,9 @@ class SifraEngine:
         return self.generate_sections({s: (transcript, None) for s in ("notes", "summary", "flashcards", "quizzes")},
                                       on_done=on_done, poll=poll)
 
+# Sentinel used to detect chat monkeypatches in tests / the mock runner.
+_CHAT_ORIGINAL = SifraEngine.chat
+
 # ---------------------------------------------------------------------- ffmpeg helpers
 def have_ffmpeg() -> bool:
     return ffmpeg_exe() is not None
@@ -402,7 +548,13 @@ def prepare_segments(path: str, workdir: str, duration: float | None) -> list[tu
     if not exe or (size < SMALL_FILE_BYTES and (duration or 0) < SEGMENT_SECONDS):
         return [(path, None)]
     pattern = os.path.join(workdir, "part_%03d.mp3")
-    cmd = [exe, "-v", "error", "-y", "-i", path, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "48k",
+    # Video audio is already extracted as compact 48 kbps mono MP3. Splitting it with a
+    # stream copy avoids a second full decode/encode pass, which is a large win for long videos.
+    if path.lower().endswith("_extracted.mp3"):
+        audio_args = ["-map", "0:a:0", "-c:a", "copy"]
+    else:
+        audio_args = ["-map", "0:a:0", "-ac", "1", "-ar", "16000", "-b:a", "48k"]
+    cmd = [exe, "-v", "error", "-y", "-i", path, "-vn", *audio_args,
            "-f", "segment", "-segment_time", str(SEGMENT_SECONDS), "-reset_timestamps", "1", pattern]
     try:
         subprocess.run(cmd, check=True, capture_output=True, timeout=3 * 3600)

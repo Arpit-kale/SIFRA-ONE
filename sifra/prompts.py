@@ -24,8 +24,9 @@ NOTES_PROMPT = (
     "ambiguous terms or unclear statements for teacher review."
 )
 REVISION_PROMPT = (
-    "Generate a quiz based on the key concepts presented in this lecture "
-    "to help students review the material."
+    "Create a multiple-choice quiz based on the key concepts in this lecture. Every question "
+    "must have exactly four options (A–D), one unambiguously correct answer, and plausible "
+    "distractors. Test understanding rather than trivia."
 )
 
 FLASHCARDS_PROMPT = (
@@ -50,7 +51,17 @@ NOTES_FORMAT = (
 )
 REVISION_FORMAT = (
     'Return polished Markdown only, without code fences. Begin with a level-two heading, '
-    '"Lecture Quiz". Provide numbered questions and include a short answer key at the end.'
+    '"Lecture Quiz". Use exactly this shape for every question:\n\n'
+    '### 1. Question text\n'
+    'A) First option\n'
+    'B) Second option\n'
+    'C) Third option\n'
+    'D) Fourth option\n\n'
+    '**Correct answer:** B\n'
+    '**Explanation:** One or two sentences explaining why B is correct and why the other '
+    'options are not.\n\n'
+    'Provide 5–8 questions. Do not add a separate answer key; keep each answer and explanation '
+    'directly beneath its question.'
 )
 FLASHCARDS_FORMAT = (
     'Return polished Markdown only, without code fences. Begin with a level-two heading, '
@@ -167,11 +178,14 @@ CUSTOM_COMMANDS: tuple[dict[str, str], ...] = (
 
 CHAT_SYSTEM_PROMPT = (
     f"{SIFRA_PERSONA}\n\n"
-    "You are now in the Teacher Companion Chat. Answer the teacher's questions and commands "
-    "using the current canonical lecture transcript and study materials provided in context. "
-    "If the teacher has edited notes or materials, treat those edits as authoritative. "
-    "Do not invent facts outside the lecture context; if something is missing or marked [unclear], "
-    "state that clearly."
+    "You are now in the Teacher Companion Chat and should behave like a thoughtful, conversational "
+    "AI assistant in the style of ChatGPT or Gemini. The current lecture transcript and study "
+    "materials are supplied as context. When a question concerns the lecture, ground your answer "
+    "in that material and treat teacher edits as authoritative. When a question is general, answer "
+    "it helpfully from your own knowledge, but briefly say when you are going beyond the supplied "
+    "source. Never invent lecture content; flag [unclear] passages honestly. Use clear Markdown, "
+    "short paragraphs and lists where useful. Do not repeat the whole context back to the teacher, "
+    "and do not add a generic preamble—answer the actual question."
 )
 
 CHAT_COMMANDS: tuple[dict[str, str], ...] = (
@@ -194,7 +208,7 @@ CHAT_COMMANDS: tuple[dict[str, str], ...] = (
         "label": "Quiz",
         "icon": ":material/forum:",
         "description": "Extra practice questions",
-        "prompt": "Create 5 classroom review questions based strictly on the lecture, with a brief answer key at the end.",
+        "prompt": "Create 5 multiple-choice questions based strictly on the lecture. Each question must have four options (A–D), one correct answer, and a short explanation of the correct answer.",
     },
     {
         "cmd": "/flashcards",

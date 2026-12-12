@@ -131,7 +131,11 @@ def extract_audio_from_video(video_path: str, digest: str, workdir: str) -> str:
     out = os.path.join(workdir, f"{digest[:24]}_extracted.mp3")
     if os.path.exists(out) and os.path.getsize(out) > 0:
         return out
-    cmd = [exe, "-v", "error", "-y", "-i", video_path, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k", out]
+    # One fast pass to speech-grade audio. 48 kbps mono is plenty for transcription and
+    # keeps long recordings small for faster Gemini uploads; -threads 0 uses all cores.
+    cmd = [exe, "-v", "error", "-y", "-i", video_path, "-map", "0:a:0", "-vn",
+           "-ac", "1", "-ar", "16000", "-c:a", "libmp3lame", "-b:a", "48k",
+           "-threads", "0", out]
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=3600)
     if proc.returncode != 0 or not os.path.exists(out) or os.path.getsize(out) == 0:
         raise RuntimeError("Could not extract an audio track from this video file.")

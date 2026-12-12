@@ -18,7 +18,43 @@ MATS = {
  "notes": "# Photosynthesis: Turning Light into Chemical Energy\n\n## Overview\n\nPlants convert **light energy** into **chemical energy** stored in glucose.\n\n## Light reactions\n\n- Occur in the **thylakoid membranes**\n- Produce **ATP** and **NADPH**\n- Release oxygen from the splitting of water\n\n## The Calvin cycle\n\n- Uses ATP and NADPH to fix **carbon dioxide**\n- Produces glucose\n- Enzymes are *temperature sensitive*\n\n## Limiting factors\n\n1. Light intensity\n2. Carbon dioxide concentration\n3. Temperature\n\n## For teacher review\n\n- A passage near the Calvin cycle was marked **[unclear]** in the recording.",
  "summary": "## Lecture Summary\n\nThis lecture introduces **photosynthesis**, covering the light reactions, the Calvin cycle and the factors that limit the rate of the process.",
  "flashcards": "## Lecture Flashcards\n\n- **Front:** Where do light reactions take place?\n  **Back:** Thylakoid membranes\n- **Front:** What does the Calvin cycle fix?\n  **Back:** Carbon dioxide",
- "quizzes": "## Lecture Quiz\n\n1. Where do the light reactions take place?\n2. Which molecules do the light reactions produce?\n3. What does the Calvin cycle fix?\n4. Name three limiting factors."}
+ "quizzes": """## Lecture Quiz
+
+### 1. Where do the light reactions take place?
+A) In the chloroplast stroma
+B) In the thylakoid membranes
+C) In the mitochondria
+D) In the cytoplasm
+
+**Correct answer:** B
+**Explanation:** The light reactions occur in the thylakoid membranes, where chlorophyll absorbs light.
+
+### 2. Which molecules do the light reactions produce?
+A) Glucose and oxygen
+B) Carbon dioxide and water
+C) ATP and NADPH
+D) Chlorophyll and enzymes
+
+**Correct answer:** C
+**Explanation:** ATP and NADPH are the energy carriers passed to the Calvin cycle.
+
+### 3. What does the Calvin cycle fix?
+A) Oxygen
+B) Carbon dioxide
+C) Nitrogen
+D) Water
+
+**Correct answer:** B
+**Explanation:** The Calvin cycle uses ATP and NADPH to fix carbon dioxide into sugar.
+
+### 4. Which factor is NOT listed as limiting the rate of photosynthesis?
+A) Light intensity
+B) Carbon dioxide concentration
+C) Temperature
+D) Soil colour
+
+**Correct answer:** D
+**Explanation:** The lecture lists light intensity, carbon dioxide concentration and temperature."""}
 
 CUSTOM_REPLIES = (
     ("LinkedIn captioning post", """## LinkedIn post draft

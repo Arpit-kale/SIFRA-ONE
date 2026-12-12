@@ -72,6 +72,118 @@ def format_clock(seconds: float) -> str:
     return f"{m}:{s:02d}"
 
 
+# ------------------------------------------------------------------ quiz parser
+_QUIZ_Q = re.compile(
+    r"^\s*(?:#{2,4}\s*)?(?:\*\*|__)?\s*(?:Q(?:uestion)?\s*)?(\d{1,2})\s*[).:\-]\s*"
+    r"(?:(\*\*|__))?\s*(.+?)\s*(?:\*\*|__)?\s*$",
+    re.I,
+)
+_QUIZ_OPT = re.compile(
+    r"^\s*(?:[-*+]\s*)?(?:\[[ xX]\]\s*)?(?:\*\*|__)?\s*([A-Da-d])\s*[).:\-]\s*"
+    r"(?:\*\*|__)?\s*(.+?)\s*(?:\*\*|__)?\s*$"
+)
+_QUIZ_ANSWER = re.compile(
+    r"^\s*(?:\*\*|__)?\s*(?:correct\s+)?answer(?:\s+key)?\s*[:\-]\s*(?:\*\*|__)?\s*"
+    r"([A-Da-d])(?:\s*[).:\-]\s*(.*?))?\s*(?:\*\*|__)?\s*$",
+    re.I,
+)
+_QUIZ_EXPLAIN = re.compile(
+    r"^\s*(?:\*\*|__)?\s*(?:explanation|why|reason(?:ing)?)\s*[:\-]\s*(?:\*\*|__)?\s*(.*)$",
+    re.I,
+)
+_QUIZ_KEY_HEAD = re.compile(r"^\s*#{1,4}\s*(?:answer\s*key|answers)\s*$", re.I)
+_QUIZ_KEY_ROW = re.compile(r"^\s*(\d{1,2})\s*[).:\-]\s*([A-Da-d])\b\s*(.*)$")
+
+
+def _clean_quiz_text(text: str) -> str:
+    text = re.sub(r"^\s*(?:[-*+]\s*)?(?:\[[ xX]\]\s*)?", "", text or "")
+    text = re.sub(r"(?:\*\*|__)", "", text)
+    return text.strip()
+
+
+def parse_quiz(md: str) -> list[dict[str, object]]:
+    """Extract multiple-choice questions from the quiz Markdown.
+
+    The prompt asks for a strict shape, but this parser is deliberately tolerant of common
+    model variations (heading levels, bold labels, list markers and a separate answer key).
+    A question is only returned when it has at least two options and a known answer letter.
+    """
+    lines = clean_markdown(md).split("\n")
+    questions: list[dict[str, object]] = []
+    current: dict[str, object] | None = None
+    in_explanation = False
+    answer_key_mode = False
+    key_answers: dict[int, str] = {}
+
+    def finish() -> None:
+        nonlocal current, in_explanation
+        if current and len(current.get("options", [])) >= 2:
+            questions.append(current)
+        current = None
+        in_explanation = False
+
+    for raw in lines:
+        line = raw.strip()
+        if not line:
+            if in_explanation and current:
+                current["explanation"] = (str(current.get("explanation") or "") + "\n").strip()
+            continue
+        if _QUIZ_KEY_HEAD.match(line):
+            finish()
+            answer_key_mode = True
+            continue
+        if answer_key_mode:
+            m = _QUIZ_KEY_ROW.match(line)
+            if m:
+                key_answers[int(m.group(1))] = m.group(2).upper()
+            continue
+        if line.startswith("#") and "quiz" in line.lower() and current is None:
+            continue
+        m_opt = _QUIZ_OPT.match(line)
+        m_ans = _QUIZ_ANSWER.match(line)
+        m_exp = _QUIZ_EXPLAIN.match(line)
+        m_q = _QUIZ_Q.match(line)
+        # An option/answer/explanation must belong to the question being built.
+        if m_opt and current is not None:
+            letter = m_opt.group(1).upper()
+            if not any(o["letter"] == letter for o in current["options"]):  # type: ignore[index]
+                current["options"].append({"letter": letter, "text": _clean_quiz_text(m_opt.group(2))})  # type: ignore[index]
+            in_explanation = False
+            continue
+        if m_ans and current is not None:
+            current["answer"] = m_ans.group(1).upper()
+            if m_ans.group(2):
+                current["explanation"] = _clean_quiz_text(m_ans.group(2))
+            in_explanation = False
+            continue
+        if m_exp and current is not None:
+            current["explanation"] = _clean_quiz_text(m_exp.group(1))
+            in_explanation = True
+            continue
+        if m_q and not m_opt:
+            number = int(m_q.group(1))
+            question = _clean_quiz_text(m_q.group(3))
+            # Ignore the answer-key style rows that happen to look like questions.
+            if not question or _QUIZ_KEY_ROW.fullmatch(line):
+                continue
+            finish()
+            current = {"number": number, "question": question, "options": [], "answer": "", "explanation": ""}
+            continue
+        if current is not None:
+            if in_explanation:
+                current["explanation"] = (str(current.get("explanation") or "") + " " + line).strip()
+            elif not current.get("options") and not current.get("answer"):
+                # A wrapped question line.
+                current["question"] = (str(current["question"]) + " " + line).strip()
+    finish()
+
+    if key_answers:
+        for q in questions:
+            if not q.get("answer"):
+                q["answer"] = key_answers.get(int(q["number"]), "")
+    return [q for q in questions if q.get("answer") and len(q.get("options", [])) >= 2]
+
+
 # ------------------------------------------------------------------ block parser
 @dataclass
 class Token:

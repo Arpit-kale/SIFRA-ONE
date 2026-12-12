@@ -1,7 +1,7 @@
 # Sifra One — Teacher Companion
 
 Python/Streamlit port of the Next.js app, with the same editorial look and the same flow:
-**upload lecture → Transcripts → Summary → Structured Notes → Quick Revise → teacher edits → approve → export.**
+**upload lecture → Transcripts → Summary → Structured Notes → Quizzes → teacher edits → approve → export.**
 
 ## Run
 ```bash
@@ -15,14 +15,16 @@ Docker: `docker build -t sifra-one . && docker run -p 8501:8501 -e GEMINI_API_KE
 ## What's new vs. the web app
 | Area | Upgrade |
 |---|---|
-| Speed | Summary, structured notes and quick revise are generated **in parallel** (threads); transcription runs off the UI thread with a live timer |
-| Transcription | Long recordings are split into **15-minute parts** and processed with up to **4 parallel workers** |
+| Speed | Summary, structured notes and quizzes are generated **in parallel** (threads); transcription runs off the UI thread with a live timer |
+| Transcription | Long recordings are split into **15-minute parts** and processed with up to **6 parallel workers**. Video audio is extracted once to speech-grade mono MP3, then split with a stream copy instead of a second decode/encode pass |
 | Repeat uploads | **SHA-256 content cache** — the same recording loads instantly, no model call (enabled by default; 7-day TTL) |
 | Resilience | Multi-key failover, model fallback chain, exponential backoff + jitter on transient errors |
 | UI speed | Player/waveform/seek and transcript search are `st.fragment`s, so they don't rerun the whole app; exports are `cache_data`-cached |
 | Custom commands | **Open-ended instructions** run against the canonical transcript and study materials. Every response is preserved as its own **editable artefact** (title, Markdown preview/edit, save, delete, individual or bulk `.md` download) — separate from the four standard views. Includes ready-made test commands for LinkedIn captions, weak arguments, assumptions, counterarguments, simplification, critical analysis, Hindi translation and discussion questions |
+| AI Chat | Token-by-token streaming replies with conversation history, grounded in the transcript and current materials. Works with Gemini or OpenRouter and behaves like a normal conversational assistant |
+| Quizzes | Standard quizzes are **multiple-choice (A–D)** with one correct answer and an explanation. Preview mode is interactive: choose an answer and get immediate feedback plus the reason |
 | Editing | Edit / **Split (live preview)** / Preview, undo history, "reset to first draft", transcript search with highlighting |
-| Huge files | Up to **100 GB by default** (`MAX_AUDIO_MB`). Streamlit's transfer cap is also set to 100 GB in `.streamlit/config.toml`; the app validates the configured per-file limit. Audio is streamed to disk. With ffmpeg, long recordings are compressed to speech-grade mono and **split into 15-minute parts transcribed in parallel**, then stitched in order. Big files get a light preview copy so the player stays smooth |
+| Huge files | Up to **100 GB by default** (`MAX_AUDIO_MB`). Streamlit's transfer cap is also set to 100 GB in `.streamlit/config.toml`; the app validates the configured per-file limit. Audio is streamed to disk. With ffmpeg, long recordings are compressed to speech-grade mono and **split into 15-minute parts transcribed in parallel**, then stitched in order. Extracted video audio is used directly for playback so no extra preview encode is needed |
 | Save + auto-sync | **Save** button on every view (shows unsaved count; tabs show ● unsaved / ⚠ out of date). Saving persists your edits (restored when you re-open the same recording) and **updates dependent views by default**: transcript → summary → notes/questions. Views you edited by hand are **never overwritten** — they are flagged with an *Update now* button. Titles follow edits instantly; undo via History |
 | Audio | Numpy waveform envelope (vectorised), seek slider, duration/bitrate |
 | Export | PDF (ReportLab: cover, running headers, page numbers, Unicode fonts), Word, Markdown — approval re-checked server-side |

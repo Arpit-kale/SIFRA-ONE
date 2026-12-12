@@ -57,8 +57,8 @@ TAB_META: dict[str, TabMeta] = {
         "Lecture Flashcards", "Key concepts for recall",
     ),
     "quizzes": TabMeta(
-        "Quizzes", "Quizzes", "Questions for classroom review", "list-checks",
-        "Lecture Quizzes", "Questions for review",
+        "Quizzes", "Quizzes", "Multiple-choice practice with answer explanations", "list-checks",
+        "Lecture Quizzes", "Multiple-choice review",
     ),
 }
 

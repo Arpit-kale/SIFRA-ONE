@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import copy
 import glob
+import hashlib
 import os
 import tempfile
 import time
@@ -28,7 +29,7 @@ from sifra.export import ExportPayload, export_docx, export_markdown, export_pdf
 from sifra.prompts import CHAT_COMMANDS, CUSTOM_COMMAND_FORMAT, CUSTOM_COMMANDS
 from sifra.textutils import (
     clean_markdown, clean_transcript, count_words, extract_topic, format_bytes,
-    format_clock, highlight_html, title_from_filename, transcript_paragraphs,
+    format_clock, highlight_html, parse_quiz, title_from_filename, transcript_paragraphs,
 )
 
 APP_LOGO = os.path.join(os.path.dirname(__file__), "Logo.jpg")
@@ -588,7 +589,7 @@ def approve() -> None:
 def player_source() -> str | None:
     """Big files get a light 32 kbps preview so the browser player stays responsive."""
     ss = st.session_state
-    if ss.file_size < 80 * 1024 * 1024:
+    if ss.is_video or ss.file_size < 120 * 1024 * 1024:
         return ss.file_path
     if not ss.preview_path and have_ffmpeg():
         ss.preview_path = audio.make_preview(ss.file_path, ss.file_hash, AUDIO_DIR) or ""
@@ -766,6 +767,79 @@ def render_preview(tab: str) -> None:
             st.markdown(text)
 
 
+def render_quiz_preview() -> None:
+    """Render an interactive MCQ quiz when the generated Markdown can be parsed.
+
+    The document stays plain Markdown (so editing/export are unchanged); this is only a richer
+    Preview surface with immediate feedback and explanations.
+    """
+    ss = st.session_state
+    text = ss.docs.get("quizzes", "")
+    questions = parse_quiz(text)
+    if not questions:
+        st.markdown(text)
+        st.caption("This quiz could not be parsed into multiple-choice questions. "
+                   "Use Edit to adjust it, or refresh the view.")
+        return
+
+    signature = hashlib.sha1(text.encode("utf-8")).hexdigest()[:10]
+    answered = correct = 0
+    for qi, q in enumerate(questions):
+        key = f"quiz_{signature}_{qi}"
+        selected = ss.get(key)
+        if selected:
+            answered += 1
+            if str(selected)[:1].upper() == q["answer"]:
+                correct += 1
+
+    c_info, c_reset = st.columns([4, 1.2], vertical_alignment="center")
+    with c_info:
+        st.markdown(
+            f'<div class="quiz-meter"><span><b>{len(questions)}</b> questions</span>'
+            f'<span>{answered}/{len(questions)} answered · <b>{correct}</b> correct</span></div>',
+            unsafe_allow_html=True,
+        )
+    with c_reset:
+        if st.button("Reset", key=f"quiz_reset_{signature}", width="stretch",
+                     disabled=answered == 0, help="Clear every selected answer"):
+            for qi in range(len(questions)):
+                ss.pop(f"quiz_{signature}_{qi}", None)
+            st.rerun()
+
+    for qi, q in enumerate(questions):
+        key = f"quiz_{signature}_{qi}"
+        st.markdown(
+            f'<div class="quiz-q"><span class="quiz-num">{q["number"]}</span>'
+            f'<span>{ui.esc(str(q["question"]))}</span></div>',
+            unsafe_allow_html=True,
+        )
+        labels = [f'{o["letter"]}) {o["text"]}' for o in q["options"]]
+        selected = st.radio(
+            f"Question {q['number']}", labels, index=None, key=key,
+            label_visibility="collapsed",
+        )
+        if selected:
+            letter = str(selected)[:1].upper()
+            options = {o["letter"]: o["text"] for o in q["options"]}
+            answer = q["answer"]
+            explanation = str(q.get("explanation") or "").strip()
+            if letter == answer:
+                st.markdown(
+                    f'<div class="quiz-feedback ok">{ui.icon("check-circle", 14)}<div>'
+                    f'<b>Correct.</b> {ui.esc(options.get(answer, ""))}'
+                    f'{(" " + ui.esc(explanation)) if explanation else ""}</div></div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.markdown(
+                    f'<div class="quiz-feedback err">{ui.icon("alert", 14)}<div>'
+                    f'<b>Not quite — the correct answer is {answer}) {ui.esc(options.get(answer, ""))}.</b>'
+                    f'{(" " + ui.esc(explanation)) if explanation else ""}</div></div>',
+                    unsafe_allow_html=True,
+                )
+        st.markdown('<div style="height:.35rem"></div>', unsafe_allow_html=True)
+
+
 def render_editor(tab: str) -> None:
     ss = st.session_state
     st.text_area(
@@ -786,7 +860,7 @@ def workspace_toolbar(engine: SifraEngine, ready: bool, pending: list[str]) -> N
         return TAB_META[t].label
 
     with st.container(key="doctoolbar"):
-        c_tabs, c_mode, c_act = st.columns([5.0, 2.9, 4.3], gap="small", vertical_alignment="center")
+        c_tabs, c_mode, c_act = st.columns([4.2, 3.1, 4.7], gap="medium", vertical_alignment="center")
         with c_tabs:
             st.segmented_control("View", TABS, key="tab_sel", label_visibility="collapsed",
                                  disabled=not ready, format_func=tab_label)
@@ -795,7 +869,7 @@ def workspace_toolbar(engine: SifraEngine, ready: bool, pending: list[str]) -> N
                                  disabled=not ready or not editable)
         with c_act:
             a_save, a_ref, a_hist, a_app, a_exp = st.columns(
-                [1.3, 0.7, 0.7, 1.75, 0.7], gap="small", vertical_alignment="center")
+                [1.3, 0.8, 0.8, 1.65, 0.8], gap="small", vertical_alignment="center")
             with a_save:
                 save_label = "Save" if pending or not ready else "Saved"
                 if st.button(save_label, key="save", type="primary" if pending else "secondary",
@@ -895,13 +969,13 @@ def workspace_panel(engine: SifraEngine):
                 if mode == "Edit":
                     render_editor(tab)
                 elif mode == "Preview":
-                    render_preview(tab)
+                    render_quiz_preview() if tab == "quizzes" else render_preview(tab)
                 else:
                     left, right = st.columns(2, gap="medium")
                     with left:
                         render_editor(tab)
                     with right:
-                        render_preview(tab)
+                        render_quiz_preview() if tab == "quizzes" else render_preview(tab)
                 st.markdown(f'<div class="doc-end">End of {meta_t.short.lower()}</div>', unsafe_allow_html=True)
         elif busy:
             pass  # filled live by run_pipeline
@@ -1107,16 +1181,31 @@ def resolve_chat_command(user_text: str) -> str:
     return stripped
 
 
-def _send_chat_turn(engine: SifraEngine, prompt_text: str, display_text: str | None = None) -> None:
+def _send_chat_turn(engine: SifraEngine, prompt_text: str, display_text: str | None = None,
+                    show_stream: bool = True) -> None:
     ss = st.session_state
-    ss.chat_messages.append({"role": "user", "content": display_text or prompt_text})
+    shown = display_text or prompt_text
+    ss.chat_messages.append({"role": "user", "content": shown})
     api_messages = [*ss.chat_messages[:-1], {"role": "user", "content": prompt_text}]
     try:
-        with st.spinner("Thinking with lecture context…"):
-            reply = engine.chat(api_messages, build_chat_context())
+        if show_stream:
+            with st.chat_message("user", avatar=":material/person:"):
+                st.markdown(shown)
+            with st.chat_message("assistant", avatar=":material/auto_awesome:"):
+                reply = st.write_stream(engine.stream_chat(api_messages, build_chat_context()))
+            reply = "".join(reply) if isinstance(reply, list) else str(reply or "")
+        else:
+            with st.spinner("Thinking with the lecture context…"):
+                reply = "".join(engine.stream_chat(api_messages, build_chat_context()))
+        reply = reply.strip()
+        if not reply:
+            raise SifraError("EMPTY_RESPONSE", "The assistant returned an empty reply. Please try again.")
         ss.chat_messages.append({"role": "assistant", "content": reply})
     except Exception as exc:  # noqa: BLE001
         err = friendly_error(exc)
+        if show_stream:
+            with st.chat_message("assistant", avatar=":material/error:"):
+                st.markdown(f"**Error:** {err}")
         ss.chat_messages.append({"role": "assistant", "content": f"**Error:** {err}"})
         toast(err, ":material/error:")
 
@@ -1228,7 +1317,7 @@ def custom_page(engine: SifraEngine) -> None:
             st.markdown('<div class="eyebrow" style="margin:.4rem 0 .45rem">Test commands · one click</div>',
                         unsafe_allow_html=True)
             for i in range(0, len(CUSTOM_COMMANDS), 2):
-                cols = st.columns(2, gap="small")
+                cols = st.columns(2, gap="medium")
                 for col, item in zip(cols, CUSTOM_COMMANDS[i:i + 2]):
                     with col:
                         if st.button(f"{item['icon']} {item['label']}", key=f"preset_{item['id']}",
@@ -1332,7 +1421,7 @@ def custom_page(engine: SifraEngine) -> None:
 def chat_page(engine: SifraEngine) -> None:
     ss = st.session_state
     has_context = any(ss.docs.get(v, "").strip() for v in ALL_VIEWS)
-    left, right = st.columns([30, 70], gap="medium")
+    left, right = st.columns([28, 72], gap="medium")
 
     with left:
         with st.container(key="chat_ctx"):
@@ -1360,7 +1449,8 @@ def chat_page(engine: SifraEngine) -> None:
                     disabled=not (has_context and engine.generation_configured),
                     help=item["description"],
                 ):
-                    _send_chat_turn(engine, item["prompt"], display_text=f"{item['cmd']} ({item['label']})")
+                    _send_chat_turn(engine, item["prompt"], display_text=f"{item['cmd']} ({item['label']})",
+                                    show_stream=False)
                     st.rerun()
 
     with right:
@@ -1400,19 +1490,20 @@ def chat_page(engine: SifraEngine) -> None:
                         '<code>/flashcards</code>, <code>/lesson-plan</code>, <code>/simplify</code>, <code>/gaps</code>.</div></div>',
                         unsafe_allow_html=True,
                     )
-                for idx, msg in enumerate(ss.chat_messages):
-                    avatar = ":material/person:" if msg["role"] == "user" else ":material/auto_awesome:"
-                    with st.chat_message(msg["role"], avatar=avatar):
-                        st.markdown(msg["content"])
-                        if msg["role"] == "assistant" and not msg["content"].startswith("**Error:**"):
-                            if st.button(":material/add: Append to Notes", key=f"append_note_{idx}"):
-                                existing = ss.docs["notes"].rstrip()
-                                ss.docs["notes"] = (existing + "\n\n" + msg["content"]).strip()
-                                ss.touched.add("notes")
-                                ss.nonce["notes"] += 1
-                                ss.approved, ss.approved_at = False, None
-                                toast("Appended to Notes (save in Workspace to keep & sync).", ":material/notes:")
-                                st.rerun()
+                with st.container(height=520, border=False):
+                    for idx, msg in enumerate(ss.chat_messages):
+                        avatar = ":material/person:" if msg["role"] == "user" else ":material/auto_awesome:"
+                        with st.chat_message(msg["role"], avatar=avatar):
+                            st.markdown(msg["content"])
+                            if msg["role"] == "assistant" and not msg["content"].startswith("**Error:**"):
+                                if st.button(":material/add: Append to Notes", key=f"append_note_{idx}"):
+                                    existing = ss.docs["notes"].rstrip()
+                                    ss.docs["notes"] = (existing + "\n\n" + msg["content"]).strip()
+                                    ss.touched.add("notes")
+                                    ss.nonce["notes"] += 1
+                                    ss.approved, ss.approved_at = False, None
+                                    toast("Appended to Notes (save in Workspace to keep & sync).", ":material/notes:")
+                                    st.rerun()
 
             user_prompt = st.chat_input(
                 "Ask a question or type a command (/summarize, /explain, /quiz, /flashcards, /lesson-plan, /simplify, /gaps)…",
